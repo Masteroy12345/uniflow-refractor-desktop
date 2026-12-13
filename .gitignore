@@ -1,7 +1,10 @@
-target/
-dependency-reduced-pom.xml
+bin/
+obj/
+.vs/
 .idea/
-*.iml
-.DS_Store
+*.user
+*.suo
+*.DS_Store
 .env
 .env.*
+!.env.example

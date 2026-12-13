@@ -1,0 +1,43 @@
+namespace UniFlow.Desktop.Config;
+
+public static class AppConfig
+{
+    public const string AppName = "UniFlow Desktop";
+    public const string AppVersion = "3.0.0";
+    public const string OrgName = "KERNEL FORGE";
+
+    // Configuration client publique Firebase (aucune clé Admin SDK ni secret privilégié).
+    public const string DefaultFirebaseProjectId = "uniflow-d79e0";
+    public const string FirebaseApiKeyEnv = "UNIFLOW_FIREBASE_API_KEY";
+    public const string FirebaseProjectIdEnv = "UNIFLOW_FIREBASE_PROJECT_ID";
+
+    // Identité Microsoft Store enregistrée — ne pas renommer ni réidentifier.
+    public const string StorePackageName = "KERNELFORGE.Uniflowwork";
+    public const string StorePublisher = "CN=200A91F7-4B15-441F-9332-83F216885B09";
+    public const string StorePublisherDisplayName = "KERNEL FORGE";
+    public const string StorePackageFamilyName = "KERNELFORGE.Uniflowwork_3wyzhk1x8xr0a";
+    public const string StoreId = "9NGZKFGK98K6";
+
+    public static string ProjectId =>
+        FirstNonBlank(Environment.GetEnvironmentVariable(FirebaseProjectIdEnv)) ?? DefaultFirebaseProjectId;
+
+    public static string? ClientApiKey =>
+        FirstNonBlank(
+            Environment.GetEnvironmentVariable(FirebaseApiKeyEnv),
+            Environment.GetEnvironmentVariable("VITE_FIREBASE_API_KEY"));
+
+    public static string? MissingConfigurationMessage() =>
+        ClientApiKey is null
+            ? $"Configuration Firebase manquante : définissez {FirebaseApiKeyEnv} (clé API client publique Firebase, jamais une clé Admin SDK)."
+            : null;
+
+    private static string? FirstNonBlank(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                return value.Trim();
+        }
+        return null;
+    }
+}

@@ -1,0 +1,18 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="UniFlow.Desktop.App"
+             RequestedThemeVariant="Light">
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+    <Application.Resources>
+        <SolidColorBrush x:Key="BrandNavy" Color="#1E3A8A" />
+        <SolidColorBrush x:Key="BrandTeal" Color="#0D9488" />
+        <SolidColorBrush x:Key="BrandAmber" Color="#F59E0B" />
+        <SolidColorBrush x:Key="CanvasBg" Color="#F8FAFC" />
+        <SolidColorBrush x:Key="SurfaceWhite" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="BorderSubtle" Color="#E2E8F0" />
+        <SolidColorBrush x:Key="TextPrimary" Color="#0F172A" />
+        <SolidColorBrush x:Key="TextSecondary" Color="#64748B" />
+    </Application.Resources>
+</Application>

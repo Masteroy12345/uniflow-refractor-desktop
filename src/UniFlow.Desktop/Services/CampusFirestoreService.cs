@@ -1,0 +1,193 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json.Nodes;
+using UniFlow.Desktop.Config;
+using UniFlow.Desktop.Models;
+
+namespace UniFlow.Desktop.Services;
+
+/// <summary>
+/// Client REST Cloud Firestore strictement aligné sur le contrat campus (<c>firestore.rules</c>).
+/// Toutes les lectures passent par <c>documents:runQuery</c> avec limite 100 et filtres explicites.
+/// </summary>
+public sealed class CampusFirestoreService
+{
+    private const string FirestoreBase = "https://firestore.googleapis.com/v1/projects/";
+    private readonly FirebaseAuthService _auth;
+    private readonly HttpClient _http;
+
+    public CampusFirestoreService(FirebaseAuthService auth, HttpClient? httpClient = null)
+    {
+        _auth = auth;
+        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+    }
+
+    public async Task<IReadOnlyList<CampusRow>> ListAsync(string collection, CancellationToken ct = default)
+    {
+        var user = _auth.CurrentUser ?? throw new InvalidOperationException("Session utilisateur requise.");
+        var plan = CampusContract.BuildQueryPlan(collection, user);
+        var token = await _auth.GetValidIdTokenAsync(ct);
+
+        var structuredQuery = BuildStructuredQuery(plan, limit: 100);
+        var url = $"{FirestoreBase}{Uri.EscapeDataString(AppConfig.ProjectId)}/databases/(default)/documents:runQuery?key={Uri.EscapeDataString(AppConfig.ClientApiKey!)}";
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(structuredQuery.ToJsonString(), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _http.SendAsync(req, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Lecture Firestore ({collection}) refusée (HTTP {(int)response.StatusCode}) : {ExtractError(body)}");
+
+        var rows = new List<CampusRow>();
+        var array = JsonNode.Parse(body) as JsonArray;
+        if (array is null) return rows;
+
+        foreach (var entry in array)
+        {
+            var doc = entry?["document"];
+            if (doc is null) continue;
+            var name = doc["name"]?.GetValue<string>() ?? string.Empty;
+            var id = name.Contains('/') ? name[(name.LastIndexOf('/') + 1)..] : name;
+            var fields = DecodeFields(doc["fields"] as JsonObject);
+            rows.Add(ToRow(id, fields));
+        }
+
+        return rows;
+    }
+
+    public async Task CreateSubmissionAsync(string assignmentId, string courseId, string text, string fileUrl = "", CancellationToken ct = default)
+    {
+        var user = _auth.CurrentUser ?? throw new InvalidOperationException("Session utilisateur requise.");
+        if (CampusContract.NormalizeRole(user.Role) != "student")
+            throw new UnauthorizedAccessException("Seul un compte étudiant actif peut soumettre un devoir.");
+        if (string.IsNullOrWhiteSpace(user.UniversityId))
+            throw new InvalidOperationException("Le profil actif ne contient pas d’université (universityId).");
+
+        var token = await _auth.GetValidIdTokenAsync(ct);
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var payload = new JsonObject
+        {
+            ["fields"] = new JsonObject
+            {
+                ["studentUid"] = new JsonObject { ["stringValue"] = user.Uid },
+                ["universityId"] = new JsonObject { ["stringValue"] = user.UniversityId },
+                ["assignmentId"] = new JsonObject { ["stringValue"] = assignmentId.Trim() },
+                ["courseId"] = new JsonObject { ["stringValue"] = courseId.Trim() },
+                ["text"] = new JsonObject { ["stringValue"] = text.Trim() },
+                ["fileUrl"] = new JsonObject { ["stringValue"] = fileUrl.Trim() },
+                ["submittedAt"] = new JsonObject { ["timestampValue"] = now },
+                ["createdAt"] = new JsonObject { ["timestampValue"] = now },
+                ["updatedAt"] = new JsonObject { ["timestampValue"] = now }
+            }
+        };
+
+        var url = $"{FirestoreBase}{Uri.EscapeDataString(AppConfig.ProjectId)}/databases/(default)/documents/academic_submissions?key={Uri.EscapeDataString(AppConfig.ClientApiKey!)}";
+        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _http.SendAsync(req, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Envoi du rendu refusé (HTTP {(int)response.StatusCode}) : {ExtractError(body)}");
+    }
+
+    public static JsonObject BuildStructuredQuery(CampusQueryPlan plan, int limit = 100)
+    {
+        var query = new JsonObject
+        {
+            ["from"] = new JsonArray { new JsonObject { ["collectionId"] = plan.Collection } },
+            ["limit"] = Math.Clamp(limit, 1, 100)
+        };
+
+        if (plan.Filters.Count == 1)
+        {
+            query["where"] = FieldFilterNode(plan.Filters[0]);
+        }
+        else if (plan.Filters.Count > 1)
+        {
+            var filtersArray = new JsonArray();
+            foreach (var f in plan.Filters) filtersArray.Add(FieldFilterNode(f));
+            query["where"] = new JsonObject
+            {
+                ["compositeFilter"] = new JsonObject
+                {
+                    ["op"] = "AND",
+                    ["filters"] = filtersArray
+                }
+            };
+        }
+
+        return new JsonObject { ["structuredQuery"] = query };
+    }
+
+    private static JsonObject FieldFilterNode(QueryFilter filter)
+    {
+        var valueNode = filter.Value switch
+        {
+            bool b => new JsonObject { ["booleanValue"] = b },
+            int i => new JsonObject { ["integerValue"] = i.ToString() },
+            _ => new JsonObject { ["stringValue"] = filter.Value.ToString() ?? string.Empty }
+        };
+
+        return new JsonObject
+        {
+            ["fieldFilter"] = new JsonObject
+            {
+                ["field"] = new JsonObject { ["fieldPath"] = filter.Field },
+                ["op"] = "EQUAL",
+                ["value"] = valueNode
+            }
+        };
+    }
+
+    private static Dictionary<string, string> DecodeFields(JsonObject? obj)
+    {
+        var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (obj is null) return dict;
+        foreach (var (key, node) in obj)
+        {
+            if (node is not JsonObject valObj) continue;
+            var text = valObj["stringValue"]?.GetValue<string>()
+                ?? valObj["integerValue"]?.GetValue<string>()
+                ?? valObj["doubleValue"]?.ToJsonString()
+                ?? valObj["timestampValue"]?.GetValue<string>()
+                ?? (valObj["booleanValue"] is not null ? (valObj["booleanValue"]!.GetValue<bool>() ? "Oui" : "Non") : null);
+            if (!string.IsNullOrWhiteSpace(text))
+                dict[key] = text;
+        }
+        return dict;
+    }
+
+    private static CampusRow ToRow(string id, Dictionary<string, string> fields)
+    {
+        var title = FirstPresent(fields, "title", "name", "courseName", "code", "courseCode", "subject", "displayName", "studentNumber") ?? $"Enregistrement {id}";
+        var subtitle = FirstPresent(fields, "description", "day", "date", "startsAt", "facultyId", "programId", "email") ?? string.Empty;
+        fields.TryGetValue("status", out var status);
+        return new CampusRow(id, title, subtitle, status, fields);
+    }
+
+    private static string? FirstPresent(Dictionary<string, string> fields, params string[] keys)
+    {
+        foreach (var key in keys)
+            if (fields.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val))
+                return val;
+        return null;
+    }
+
+    private static string ExtractError(string body)
+    {
+        try
+        {
+            var node = JsonNode.Parse(body);
+            return node?["error"]?["message"]?.GetValue<string>() ?? body;
+        }
+        catch { return body; }
+    }
+}

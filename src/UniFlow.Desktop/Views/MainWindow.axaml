@@ -1,0 +1,225 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:UniFlow.Desktop.ViewModels"
+        xmlns:models="using:UniFlow.Desktop.Models"
+        x:Class="UniFlow.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="UniFlow Desktop — Campus numérique"
+        Width="1220" Height="780"
+        MinWidth="960" MinHeight="640"
+        Background="{StaticResource CanvasBg}">
+
+    <Grid>
+        <!-- ======================== AUTH VIEW ======================== -->
+        <Grid IsVisible="{Binding !IsAuthenticated}" ColumnDefinitions="420,*">
+            <!-- Left brand panel -->
+            <Border Grid.Column="0" Background="{StaticResource SurfaceWhite}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0" Padding="40">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <Image Source="avares://UniFlow.Desktop/Assets/uniflow-mark.png" Width="36" Height="36" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="UniFlow" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrandNavy}" />
+                            <TextBlock Text="Campus numérique · Desktop" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="18">
+                        <Image Source="avares://UniFlow.Desktop/Assets/uni_chibi.png" Width="156" Height="156" HorizontalAlignment="Left" />
+                        <TextBlock Text="Votre université, claire et synchronisée."
+                                   FontSize="24" FontWeight="Bold" TextWrapping="Wrap"
+                                   Foreground="{StaticResource TextPrimary}" />
+                        <TextBlock Text="Accédez à vos cours, emplois du temps, devoirs, notes et services institutionnels directement via Cloud Firestore."
+                                   FontSize="13.5" TextWrapping="Wrap" LineHeight="20"
+                                   Foreground="{StaticResource TextSecondary}" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="2" Text="{Binding ProjectBadge}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                </Grid>
+            </Border>
+
+            <!-- Right form panel -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <Border MaxWidth="460" Margin="48" Padding="36" CornerRadius="16"
+                        Background="{StaticResource SurfaceWhite}"
+                        BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <StackPanel Spacing="16">
+                        <TextBlock Text="Connexion universitaire" IsVisible="{Binding !IsRegisterMode}"
+                                   FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" />
+                        <TextBlock Text="Inscription étudiante" IsVisible="{Binding IsRegisterMode}"
+                                   FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" />
+
+                        <Border IsVisible="{Binding HasConfigWarning}" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <TextBlock Text="{Binding ConfigWarning}" TextWrapping="Wrap" FontSize="12" Foreground="#92400E" />
+                        </Border>
+
+                        <Border IsVisible="{Binding HasError}" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="12" Foreground="#991B1B" />
+                        </Border>
+
+                        <Border IsVisible="{Binding HasStatus}" Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Foreground="#115E59" />
+                        </Border>
+
+                        <!-- Register extra fields -->
+                        <StackPanel IsVisible="{Binding IsRegisterMode}" Spacing="10">
+                            <TextBox Watermark="Nom complet" Text="{Binding FullName}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <TextBox Grid.Column="0" Watermark="ID Université (ex: uy1)" Text="{Binding UniversityId}" />
+                                <TextBox Grid.Column="1" Watermark="ID Faculté" Text="{Binding FacultyId}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,100" ColumnSpacing="10">
+                                <TextBox Grid.Column="0" Watermark="ID Programme / Filière" Text="{Binding ProgramId}" />
+                                <TextBox Grid.Column="1" Watermark="Niveau (L1)" Text="{Binding Level}" />
+                            </Grid>
+                            <TextBox Watermark="Matricule étudiant" Text="{Binding StudentNumber}" />
+                        </StackPanel>
+
+                        <TextBox Watermark="Adresse e-mail universitaire" Text="{Binding Email}" />
+                        <TextBox Watermark="Mot de passe" PasswordChar="•" Text="{Binding Password}" />
+
+                        <Button Content="Se connecter" IsVisible="{Binding !IsRegisterMode}"
+                                Command="{Binding LoginCommand}" IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Background="{StaticResource BrandNavy}" Foreground="White"
+                                Padding="16,11" CornerRadius="10" FontWeight="SemiBold" />
+
+                        <Button Content="Créer mon profil étudiant (pending)" IsVisible="{Binding IsRegisterMode}"
+                                Command="{Binding RegisterCommand}" IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Background="{StaticResource BrandTeal}" Foreground="White"
+                                Padding="16,11" CornerRadius="10" FontWeight="SemiBold" />
+
+                        <Button Content="Pas encore de compte ? S’inscrire" IsVisible="{Binding !IsRegisterMode}"
+                                Command="{Binding ToggleAuthModeCommand}"
+                                HorizontalAlignment="Center" Background="Transparent"
+                                Foreground="{StaticResource BrandNavy}" FontSize="12.5" />
+
+                        <Button Content="Déjà inscrit ? Se connecter" IsVisible="{Binding IsRegisterMode}"
+                                Command="{Binding ToggleAuthModeCommand}"
+                                HorizontalAlignment="Center" Background="Transparent"
+                                Foreground="{StaticResource BrandNavy}" FontSize="12.5" />
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ======================== CAMPUS WORKSPACE ======================== -->
+        <Grid IsVisible="{Binding IsAuthenticated}" ColumnDefinitions="260,*">
+            <!-- Sidebar -->
+            <Border Grid.Column="0" Background="{StaticResource SurfaceWhite}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0">
+                <Grid RowDefinitions="64,*,Auto">
+                    <Border Grid.Row="0" BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="20,0">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Image Source="avares://UniFlow.Desktop/Assets/uniflow-mark.png" Width="30" Height="30" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="UniFlow" FontSize="17" FontWeight="Bold" Foreground="{StaticResource BrandNavy}" />
+                                <TextBlock Text="Campus numérique" FontSize="10.5" Foreground="{StaticResource TextSecondary}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}"
+                             Background="Transparent" Padding="10,12">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:CampusModuleItem">
+                                <StackPanel Spacing="1" Margin="4,2">
+                                    <TextBlock Text="{Binding Label}" FontSize="13.5" FontWeight="Medium" Foreground="{StaticResource TextPrimary}" />
+                                    <TextBlock Text="{Binding Section}" FontSize="10.5" Foreground="{StaticResource TextSecondary}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Border Grid.Row="2" BorderBrush="#F1F5F9" BorderThickness="0,1,0,0" Padding="14">
+                        <StackPanel Spacing="10">
+                            <Border Background="{StaticResource CanvasBg}" CornerRadius="10" Padding="10">
+                                <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="{StaticResource BrandNavy}">
+                                        <TextBlock Text="{Binding CurrentUser.Initials}" Foreground="White" FontWeight="Bold" FontSize="12"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding CurrentUser.DisplayName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding CurrentUser.Role}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="Quitter" Command="{Binding LogoutCommand}"
+                                            Background="Transparent" Foreground="{StaticResource BrandNavy}" FontSize="11" Padding="6,4" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Text="{Binding ProjectBadge}" FontSize="10.5" Foreground="{StaticResource TextSecondary}" Margin="2,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Main Content -->
+            <Grid Grid.Column="1" RowDefinitions="64,*">
+                <!-- Top Bar -->
+                <Border Grid.Row="0" Background="{StaticResource SurfaceWhite}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="28,0">
+                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CurrentUser.UniversityId}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+                            <TextBlock Text="/" Foreground="#CBD5E1" />
+                            <TextBlock Text="{Binding CurrentUser.ScopeLabel}" FontSize="12.5" Foreground="{StaticResource TextSecondary}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBox Watermark="Rechercher…" Text="{Binding SearchQuery}" Width="220" />
+                            <Button Content="Actualiser" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"
+                                    Background="{StaticResource SurfaceWhite}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                                    CornerRadius="8" Padding="14,7" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Body -->
+                <ScrollViewer Grid.Row="1" Padding="28,24">
+                    <StackPanel Spacing="18" MaxWidth="980" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding SelectedModule.Label}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" />
+                            <TextBlock Text="{Binding SelectedModule.Description}" FontSize="13.5" Foreground="{StaticResource TextSecondary}" />
+                        </StackPanel>
+
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" Foreground="{StaticResource BrandTeal}" />
+
+                        <Border IsVisible="{Binding HasError}" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="12" Padding="16">
+                            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="13" Foreground="#991B1B" />
+                        </Border>
+
+                        <!-- Empty State -->
+                        <Border IsVisible="{Binding IsEmpty}" Background="{StaticResource SurfaceWhite}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="14" Padding="40">
+                            <StackPanel HorizontalAlignment="Center" Spacing="10">
+                                <Image Source="avares://UniFlow.Desktop/Assets/uni_chibi.png" Width="88" Height="88" HorizontalAlignment="Center" />
+                                <TextBlock Text="Aucun document disponible" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource TextPrimary}" />
+                                <TextBlock Text="Aucune donnée Firestore ne correspond à cette vue pour le moment." FontSize="12.5" HorizontalAlignment="Center" Foreground="{StaticResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Rows -->
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:CampusRow">
+                                    <Border Background="{StaticResource SurfaceWhite}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                                            CornerRadius="12" Padding="18,14" Margin="0,0,0,10">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <StackPanel Grid.Column="0" Spacing="4">
+                                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="12.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
+                                                <Border Background="#F0FDFA" CornerRadius="999" Padding="10,4" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="#0F766E" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Id}" FontSize="10" Foreground="#94A3B8" HorizontalAlignment="Right" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
