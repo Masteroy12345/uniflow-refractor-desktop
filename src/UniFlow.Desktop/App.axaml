@@ -6,13 +6,60 @@
         <FluentTheme />
     </Application.Styles>
     <Application.Resources>
-        <SolidColorBrush x:Key="BrandNavy" Color="#1E3A8A" />
-        <SolidColorBrush x:Key="BrandTeal" Color="#0D9488" />
-        <SolidColorBrush x:Key="BrandAmber" Color="#F59E0B" />
-        <SolidColorBrush x:Key="CanvasBg" Color="#F8FAFC" />
-        <SolidColorBrush x:Key="SurfaceWhite" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="BorderSubtle" Color="#E2E8F0" />
-        <SolidColorBrush x:Key="TextPrimary" Color="#0F172A" />
-        <SolidColorBrush x:Key="TextSecondary" Color="#64748B" />
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BrandIndigo" Color="#4F46E5" />
+                    <SolidColorBrush x:Key="CmCardBg" Color="#EFF6FF" />
+                    <SolidColorBrush x:Key="TdCardBg" Color="#F0FDFA" />
+                    <SolidColorBrush x:Key="TpCardBg" Color="#EEF2FF" />
+                    <SolidColorBrush x:Key="BrandNavy" Color="#1E3A8A" />
+                    <SolidColorBrush x:Key="BrandTeal" Color="#0D9488" />
+                    <SolidColorBrush x:Key="BrandAmber" Color="#9A5B00" />
+                    <SolidColorBrush x:Key="CanvasBg" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="SurfaceWhite" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceMuted" Color="#F1F5F9" />
+                    <SolidColorBrush x:Key="BorderSubtle" Color="#E2E8F0" />
+                    <SolidColorBrush x:Key="TextPrimary" Color="#0F172A" />
+                    <SolidColorBrush x:Key="TextSecondary" Color="#475569" />
+                    <SolidColorBrush x:Key="TextMuted" Color="#64748B" />
+
+                    <SolidColorBrush x:Key="StatusSuccessBg" Color="#F0FDFA" />
+                    <SolidColorBrush x:Key="StatusSuccessFg" Color="#0F766E" />
+                    <SolidColorBrush x:Key="StatusWarningBg" Color="#FFFBEB" />
+                    <SolidColorBrush x:Key="StatusWarningFg" Color="#B45309" />
+                    <SolidColorBrush x:Key="StatusDangerBg" Color="#FEF2F2" />
+                    <SolidColorBrush x:Key="StatusDangerFg" Color="#B91C1C" />
+                    <SolidColorBrush x:Key="StatusNeutralBg" Color="#F1F5F9" />
+                    <SolidColorBrush x:Key="StatusNeutralFg" Color="#475569" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="BrandIndigo" Color="#818CF8" />
+                    <SolidColorBrush x:Key="CmCardBg" Color="#172554" />
+                    <SolidColorBrush x:Key="TdCardBg" Color="#042F2E" />
+                    <SolidColorBrush x:Key="TpCardBg" Color="#1E1B4B" />
+                    <SolidColorBrush x:Key="BrandNavy" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="BrandTeal" Color="#2DD4BF" />
+                    <SolidColorBrush x:Key="BrandAmber" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="CanvasBg" Color="#0B1120" />
+                    <SolidColorBrush x:Key="SurfaceWhite" Color="#131C31" />
+                    <SolidColorBrush x:Key="SurfaceMuted" Color="#1E293B" />
+                    <SolidColorBrush x:Key="BorderSubtle" Color="#23314D" />
+                    <SolidColorBrush x:Key="TextPrimary" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="TextSecondary" Color="#CBD5E1" />
+                    <SolidColorBrush x:Key="TextMuted" Color="#94A3B8" />
+
+                    <SolidColorBrush x:Key="StatusSuccessBg" Color="#042F2E" />
+                    <SolidColorBrush x:Key="StatusSuccessFg" Color="#5EEAD4" />
+                    <SolidColorBrush x:Key="StatusWarningBg" Color="#451A03" />
+                    <SolidColorBrush x:Key="StatusWarningFg" Color="#FCD34D" />
+                    <SolidColorBrush x:Key="StatusDangerBg" Color="#450A0A" />
+                    <SolidColorBrush x:Key="StatusDangerFg" Color="#FCA5A5" />
+                    <SolidColorBrush x:Key="StatusNeutralBg" Color="#1E293B" />
+                    <SolidColorBrush x:Key="StatusNeutralFg" Color="#CBD5E1" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

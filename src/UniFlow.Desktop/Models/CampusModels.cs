@@ -1,3 +1,7 @@
+using System.Collections.Concurrent;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+
 namespace UniFlow.Desktop.Models;
 
 public sealed record CampusUser(
@@ -36,12 +40,70 @@ public sealed record CampusUser(
             : !string.IsNullOrWhiteSpace(FacultyId) ? FacultyId : UniversityId;
 }
 
+public enum StatusTone
+{
+    Neutral,
+    Success,
+    Warning,
+    Danger
+}
+
+public sealed record CampusFieldItem(string Key, string Value);
+
 public sealed record CampusRow(
     string Id,
     string Title,
     string Subtitle,
     string? Status,
-    IReadOnlyDictionary<string, string> Fields);
+    IReadOnlyDictionary<string, string> Fields)
+{
+    public string FieldValue(string key) => Fields.TryGetValue(key, out var value) ? value : string.Empty;
+    private string First(params string[] keys) => keys.Select(FieldValue).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
+    public string CourseCode => First("courseCode", "code");
+    public string CourseNameDisplay => First("courseName", "name", "title") is { Length: > 0 } name ? name : Title;
+    public string TimeRangeDisplay
+    {
+        get
+        {
+            var start = First("startsAt"); var end = First("endsAt");
+            if (start.Length > 0 && end.Length > 0) return $"{start}–{end}";
+            var range = FieldValue("timeRange");
+            return string.IsNullOrWhiteSpace(range) ? "Horaire à confirmer" : range;
+        }
+    }
+    public string DayDisplay => First("day", "weekday");
+    public string SessionType => string.IsNullOrWhiteSpace(FieldValue("type")) ? "CM" : FieldValue("type").ToUpperInvariant();
+    public string ClassroomDisplay => First("classroom", "code");
+    public string TeachersDisplay => First("teachers", "teacher");
+    public string FacultyCodeDisplay => First("facultyId", "faculty").ToUpperInvariant();
+    public string ScopeDisplay => string.Join(" · ", new[] { First("facultyId", "faculty"), First("programId", "program"), First("level") }.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.ToUpperInvariant()));
+    public string EditionDisplay => string.Join(" · ", new[] { First("academicYear", "edition", "schoolYear"), First("semester") }.Where(v => !string.IsNullOrWhiteSpace(v)));
+    public string KindDisplay => FieldValue("kind");
+    public string CapacityDisplay => FieldValue("capacity");
+    public string BuildingDisplay => FieldValue("building");
+    public string PrimaryBadge => !string.IsNullOrWhiteSpace(CourseCode) ? CourseCode : !string.IsNullOrWhiteSpace(KindDisplay) ? KindDisplay : Id;
+    public string SecondaryMeta => string.Join(" · ", new[] { TeachersDisplay, ClassroomDisplay, BuildingDisplay, FieldValue("email"), First("date", "createdAt") }.Where(v => !string.IsNullOrWhiteSpace(v)));
+    public bool IsCm => SessionType == "CM";
+    public bool IsTd => SessionType == "TD";
+    public bool IsTp => SessionType == "TP";
+    public bool IsOptionalSession => bool.TryParse(FieldValue("isOptional"), out var optional) && optional || FieldValue("isOptional").Equals("Oui", StringComparison.OrdinalIgnoreCase) || FieldValue("optional").Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    public StatusTone Tone => CampusContract.ClassifyStatus(Status);
+    public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
+    public bool IsSuccessStatus => HasStatus && Tone == StatusTone.Success;
+    public bool IsWarningStatus => HasStatus && Tone == StatusTone.Warning;
+    public bool IsDangerStatus => HasStatus && Tone == StatusTone.Danger;
+    public bool IsNeutralStatus => HasStatus && Tone == StatusTone.Neutral;
+
+    public IReadOnlyList<CampusFieldItem> DisplayFields =>
+        Fields
+            .Where(kv => !CampusContract.HiddenDisplayFields.Contains(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+            .Take(6)
+            .Select(kv => new CampusFieldItem(kv.Key, kv.Value))
+            .ToList();
+
+    public bool HasDisplayFields => DisplayFields.Count > 0;
+}
 
 public sealed record QueryFilter(string Field, object Value);
 
@@ -52,7 +114,25 @@ public sealed record CampusModuleItem(
     string Label,
     string Section,
     string Description,
-    string? Collection);
+    string? Collection,
+    string IconAsset = "dashboard.png")
+{
+    private static readonly ConcurrentDictionary<string, Bitmap?> IconCache = new(StringComparer.OrdinalIgnoreCase);
+
+    public Bitmap? IconBitmap => IconCache.GetOrAdd(IconAsset, static asset =>
+    {
+        try
+        {
+            var uri = new Uri($"avares://UniFlow.Desktop/Assets/icons/{asset}");
+            using var stream = AssetLoader.Open(uri);
+            return new Bitmap(stream);
+        }
+        catch
+        {
+            return null;
+        }
+    });
+}
 
 public static class CampusContract
 {
@@ -78,6 +158,24 @@ public static class CampusContract
     {
         "studentUid", "universityId", "createdAt", "updatedAt", "role", "status", "uid"
     };
+
+    public static readonly IReadOnlySet<string> HiddenDisplayFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "id", "uid", "studentUid", "universityId", "programId", "facultyId",
+        "photoUrl", "fileUrl", "createdAt", "updatedAt", "submittedAt", "title", "name", "status"
+    };
+
+    public static StatusTone ClassifyStatus(string? status)
+    {
+        var normalized = (status ?? string.Empty).Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "active" or "approved" or "paid" or "present" or "published" or "validated" => StatusTone.Success,
+            "pending" or "late" or "submitted" or "draft" => StatusTone.Warning,
+            "suspended" or "rejected" or "absent" or "overdue" => StatusTone.Danger,
+            _ => StatusTone.Neutral
+        };
+    }
 
     public static string NormalizeRole(string? raw) =>
         (raw ?? string.Empty).Trim().ToLowerInvariant() switch

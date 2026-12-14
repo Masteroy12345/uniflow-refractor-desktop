@@ -28,7 +28,7 @@ public sealed class CampusFirestoreService
         var plan = CampusContract.BuildQueryPlan(collection, user);
         var token = await _auth.GetValidIdTokenAsync(ct);
 
-        var structuredQuery = BuildStructuredQuery(plan, limit: 100);
+        var structuredQuery = BuildStructuredQuery(plan, MaxLimitForCollection(plan.Collection));
         var url = $"{FirestoreBase}{Uri.EscapeDataString(AppConfig.ProjectId)}/databases/(default)/documents:runQuery?key={Uri.EscapeDataString(AppConfig.ClientApiKey!)}";
 
         using var req = new HttpRequestMessage(HttpMethod.Post, url)
@@ -103,7 +103,7 @@ public sealed class CampusFirestoreService
         var query = new JsonObject
         {
             ["from"] = new JsonArray { new JsonObject { ["collectionId"] = plan.Collection } },
-            ["limit"] = Math.Clamp(limit, 1, 100)
+            ["limit"] = Math.Clamp(limit, 1, MaxLimitForCollection(plan.Collection))
         };
 
         if (plan.Filters.Count == 1)
@@ -126,6 +126,13 @@ public sealed class CampusFirestoreService
 
         return new JsonObject { ["structuredQuery"] = query };
     }
+
+    public static int MaxLimitForCollection(string collection) => collection switch
+    {
+        "academic_schedules" or "academic_courses" => 2500,
+        "classrooms" => 250,
+        _ => 100
+    };
 
     private static JsonObject FieldFilterNode(QueryFilter filter)
     {
@@ -154,6 +161,13 @@ public sealed class CampusFirestoreService
         foreach (var (key, node) in obj)
         {
             if (node is not JsonObject valObj) continue;
+            if (valObj["arrayValue"]?["values"] is JsonArray values)
+            {
+                var joined = values.Select(PrimitiveValue).Where(v => !string.IsNullOrWhiteSpace(v));
+                var arrayText = string.Join(", ", joined);
+                if (!string.IsNullOrWhiteSpace(arrayText)) dict[key] = arrayText;
+                continue;
+            }
             var text = valObj["stringValue"]?.GetValue<string>()
                 ?? valObj["integerValue"]?.GetValue<string>()
                 ?? valObj["doubleValue"]?.ToJsonString()
@@ -163,6 +177,15 @@ public sealed class CampusFirestoreService
                 dict[key] = text;
         }
         return dict;
+    }
+
+    private static string? PrimitiveValue(JsonNode? node)
+    {
+        if (node is not JsonObject value) return null;
+        return value["stringValue"]?.GetValue<string>()
+            ?? value["integerValue"]?.GetValue<string>()
+            ?? value["doubleValue"]?.ToJsonString()
+            ?? value["booleanValue"]?.GetValue<bool>().ToString();
     }
 
     private static CampusRow ToRow(string id, Dictionary<string, string> fields)

@@ -1,0 +1,285 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:UniFlow.Desktop.ViewModels"
+             xmlns:models="using:UniFlow.Desktop.Models"
+             x:Class="UniFlow.Desktop.Views.CampusWorkspaceView"
+             x:DataType="vm:MainWindowViewModel">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="SessionCardTemplate" x:DataType="models:CampusRow">
+            <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="7" Margin="2">
+                <Grid ColumnDefinitions="3,*">
+                    <Border Grid.Column="0" Grid.ColumnSpan="2" Background="{DynamicResource CmCardBg}" IsVisible="{Binding IsCm}" />
+                    <Border Grid.Column="0" Grid.ColumnSpan="2" Background="{DynamicResource TdCardBg}" IsVisible="{Binding IsTd}" />
+                    <Border Grid.Column="0" Grid.ColumnSpan="2" Background="{DynamicResource TpCardBg}" IsVisible="{Binding IsTp}" />
+                    <Border Grid.Column="0" Background="{DynamicResource BrandNavy}" IsVisible="{Binding IsCm}" />
+                    <Border Grid.Column="0" Background="{DynamicResource BrandTeal}" IsVisible="{Binding IsTd}" />
+                    <Border Grid.Column="0" Background="{DynamicResource BrandIndigo}" IsVisible="{Binding IsTp}" />
+                    <StackPanel Grid.Column="1" Spacing="3" Margin="5,0,0,0">
+                        <TextBlock Text="{Binding CourseCode}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SessionType}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ClassroomDisplay}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding CourseNameDisplay}" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ScopeDisplay}" FontSize="10" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                        <TextBlock Text="OPTIONNEL" IsVisible="{Binding IsOptionalSession}" Foreground="{DynamicResource BrandAmber}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid ColumnDefinitions="260,*">
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="64,*,Auto">
+                <Border Grid.Row="0" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="20,0">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Image Source="avares://UniFlow.Desktop/Assets/uniflow-mark.png" Width="30" Height="30" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="UniFlow" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource BrandNavy}" TextWrapping="Wrap" />
+                            <TextBlock Text="Campus numérique" FontSize="10.5" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <ListBox Grid.Row="1" ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}"
+                         Background="Transparent" Padding="10,12">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:CampusModuleItem">
+                            <Grid ColumnDefinitions="26,*" ColumnSpacing="10" Margin="4,3">
+                                <Image Grid.Column="0" Source="{Binding IconBitmap}" Width="24" Height="24" Stretch="Uniform" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Label}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Section}" FontSize="10.5" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Border Grid.Row="2" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="14">
+                    <StackPanel Spacing="10">
+                        <Border Background="{DynamicResource SurfaceMuted}" CornerRadius="10" Padding="10">
+                            <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
+                                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="{DynamicResource BrandNavy}">
+                                    <TextBlock Text="{Binding CurrentUser.Initials}" Foreground="White" FontWeight="Bold" FontSize="12"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CurrentUser.DisplayName}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding CurrentUser.Role}" FontSize="11" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="Quitter" Command="{Binding LogoutCommand}"
+                                        Background="Transparent" Foreground="{DynamicResource BrandNavy}" FontSize="11" Padding="6,4" />
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="{Binding ProjectBadge}" FontSize="10.5" Foreground="{DynamicResource TextMuted}" Margin="2,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Main Content -->
+        <Grid Grid.Column="1" RowDefinitions="64,*">
+            <!-- Top Bar -->
+            <Border Grid.Row="0" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="28,0">
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CurrentUser.UniversityId}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                        <TextBlock Text="/" Foreground="{DynamicResource TextMuted}" />
+                        <Border Background="{DynamicResource SurfaceMuted}" CornerRadius="6" Padding="8,3">
+                            <TextBlock Text="{Binding CurrentUser.ScopeLabel}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBox Watermark="Filtrer les documents…" Text="{Binding SearchQuery}" Width="220" />
+                        <Button Content="Effacer" IsVisible="{Binding HasSearchQuery}" Command="{Binding ClearSearchCommand}"
+                                Background="{DynamicResource SurfaceMuted}" Foreground="{DynamicResource TextSecondary}"
+                                CornerRadius="8" Padding="10,7" FontSize="12" />
+                        <Button Content="{Binding ThemeToggleLabel}" Command="{Binding ToggleThemeCommand}"
+                                Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                Foreground="{DynamicResource TextSecondary}"
+                                CornerRadius="8" Padding="12,7" FontSize="12" FontWeight="Medium" />
+                        <Button Content="Actualiser" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"
+                                Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                Foreground="{DynamicResource TextPrimary}"
+                                CornerRadius="8" Padding="14,7" FontSize="12.5" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Body -->
+            <ScrollViewer Grid.Row="1" Padding="28,24">
+                <StackPanel Spacing="18" MaxWidth="1360" HorizontalAlignment="Stretch">
+                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="6" VerticalAlignment="Center">
+                                <Image Source="{Binding SelectedModule.IconBitmap}" Width="36" Height="36" Stretch="Uniform" />
+                            </Border>
+                            <StackPanel Spacing="3" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SelectedModule.Label}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedModule.Description}" FontSize="13.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Border Grid.Column="1" Background="{DynamicResource SurfaceMuted}" CornerRadius="999" Padding="12,5" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ResultsSummary}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                        </Border>
+                    </Grid>
+
+                    <Border Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="14" Padding="14">
+                        <StackPanel Spacing="12">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <StackPanel IsVisible="{Binding CanShowMatrixView}" Spacing="0">
+                                    <Button Content="Grille Hebdo" Command="{Binding SetViewModeCommand}" CommandParameter="matrix" />
+                                    <Border Height="2" Background="{DynamicResource BrandNavy}" IsVisible="{Binding IsMatrixView}" Margin="4,0" />
+                                </StackPanel>
+                                <StackPanel Spacing="0">
+                                    <Button Content="Tableau" Command="{Binding SetViewModeCommand}" CommandParameter="table" />
+                                    <Border Height="2" Background="{DynamicResource BrandNavy}" IsVisible="{Binding IsTableView}" Margin="4,0" />
+                                </StackPanel>
+                                <StackPanel Spacing="0">
+                                    <Button Content="Cartes" Command="{Binding SetViewModeCommand}" CommandParameter="cards" />
+                                    <Border Height="2" Background="{DynamicResource BrandNavy}" IsVisible="{Binding IsCardsView}" Margin="4,0" />
+                                </StackPanel>
+                            </StackPanel>
+                            <WrapPanel Orientation="Horizontal">
+                                <ComboBox PlaceholderText="Toutes facultés" IsVisible="{Binding HasFacultyFilter}" ItemsSource="{Binding FacultyFilters}" SelectedItem="{Binding SelectedFacultyFilter}" Margin="0,0,8,6" />
+                                <ComboBox PlaceholderText="Toutes filières" IsVisible="{Binding HasProgramFilter}" ItemsSource="{Binding ProgramFilters}" SelectedItem="{Binding SelectedProgramFilter}" Margin="0,0,8,6" />
+                                <ComboBox PlaceholderText="Tous niveaux" IsVisible="{Binding HasLevelFilter}" ItemsSource="{Binding LevelFilters}" SelectedItem="{Binding SelectedLevelFilter}" Margin="0,0,8,6" />
+                                <ComboBox PlaceholderText="Tous types" IsVisible="{Binding HasTypeFilter}" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding SelectedTypeFilter}" Margin="0,0,8,6" />
+                                <ComboBox PlaceholderText="Toutes catégories" IsVisible="{Binding HasCategoryFilter}" ItemsSource="{Binding CategoryFilters}" SelectedItem="{Binding SelectedCategoryFilter}" Margin="0,0,8,6" />
+                                <Button Content="Réinitialiser" IsVisible="{Binding HasAnyActiveFilter}" Command="{Binding ResetFiltersCommand}" Margin="0,0,8,6" />
+                                <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" Width="150" Margin="0,0,8,6">
+                                    <ComboBox.ItemTemplate><DataTemplate x:DataType="models:CampusSortOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Content="{Binding SortDirectionLabel}" Command="{Binding ToggleSortDirectionCommand}" Margin="0,0,8,6" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border IsVisible="{Binding CanShowMatrixView}" Background="{DynamicResource SurfaceMuted}" CornerRadius="10" Padding="12">
+                        <TextBlock Text="{Binding ScheduleSummaryText}" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                    </Border>
+
+                    <Border IsVisible="{Binding IsMatrixViewVisible}" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="14" Padding="10">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                            <Grid MinWidth="1060" ColumnDefinitions="118,*,*,*,*,*,*" ColumnSpacing="12" RowDefinitions="Auto,*">
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Horaire" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Lundi" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <TextBlock Grid.Row="0" Grid.Column="2" Text="Mardi" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <TextBlock Grid.Row="0" Grid.Column="3" Text="Mercredi" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <TextBlock Grid.Row="0" Grid.Column="4" Text="Jeudi" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <TextBlock Grid.Row="0" Grid.Column="5" Text="Vendredi" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <TextBlock Grid.Row="0" Grid.Column="6" Text="Samedi" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="8" />
+                                <ItemsControl Grid.Row="1" Grid.ColumnSpan="7" ItemsSource="{Binding ScheduleMatrixRows}">
+                                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="models:TimetableSlotRow">
+                                        <Grid ColumnDefinitions="118,*,*,*,*,*,*" MinHeight="100">
+                                            <TextBlock Grid.Column="0" Text="{Binding TimeRange}" VerticalAlignment="Top" Margin="8" FontWeight="SemiBold" />
+                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Lundi}" ItemTemplate="{StaticResource SessionCardTemplate}" />
+                                            <ItemsControl Grid.Column="2" ItemsSource="{Binding Mardi}" ItemTemplate="{StaticResource SessionCardTemplate}" />
+                                            <ItemsControl Grid.Column="3" ItemsSource="{Binding Mercredi}" ItemTemplate="{StaticResource SessionCardTemplate}" />
+                                            <ItemsControl Grid.Column="4" ItemsSource="{Binding Jeudi}" ItemTemplate="{StaticResource SessionCardTemplate}" />
+                                            <ItemsControl Grid.Column="5" ItemsSource="{Binding Vendredi}" ItemTemplate="{StaticResource SessionCardTemplate}" />
+                                            <ItemsControl Grid.Column="6" ItemsSource="{Binding Samedi}" ItemTemplate="{StaticResource SessionCardTemplate}" />
+                                        </Grid>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </ScrollViewer>
+                    </Border>
+
+                    <Border IsVisible="{Binding IsTableViewVisible}" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="8">
+                        <StackPanel Spacing="2">
+                            <Grid ColumnDefinitions="140,2*,2*,*,Auto" ColumnSpacing="12" Background="{DynamicResource SurfaceMuted}"><TextBlock Text="Code / Badge" Margin="8" Foreground="{DynamicResource TextPrimary}" /><TextBlock Grid.Column="1" Text="Intitulé / Séance" Margin="8" Foreground="{DynamicResource TextSecondary}" /><TextBlock Grid.Column="2" Text="Détails / Salle / Enseignant" Margin="8" Foreground="{DynamicResource TextSecondary}" /><TextBlock Grid.Column="3" Text="Cursus / Édition" Margin="8" Foreground="{DynamicResource TextSecondary}" /><TextBlock Grid.Column="4" Text="Statut" Margin="8" Foreground="{DynamicResource TextSecondary}" /></Grid>
+                            <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="models:CampusRow"><Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="8"><Grid ColumnDefinitions="140,2*,2*,*,Auto" ColumnSpacing="12"><TextBlock Text="{Binding PrimaryBadge}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" /><StackPanel Grid.Column="1"><TextBlock Text="{Binding CourseNameDisplay}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" /><TextBlock Text="{Binding TimeRangeDisplay}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" /></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="{Binding SecondaryMeta}" TextWrapping="Wrap" /><TextBlock Text="{Binding ScopeDisplay}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" /></StackPanel><TextBlock Grid.Column="3" Text="{Binding EditionDisplay}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" /><StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                    <Border IsVisible="{Binding IsSuccessStatus}" Background="{DynamicResource StatusSuccessBg}" CornerRadius="999" Padding="10,4"><TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusSuccessFg}" TextWrapping="Wrap" /></Border>
+                                    <Border IsVisible="{Binding IsWarningStatus}" Background="{DynamicResource StatusWarningBg}" CornerRadius="999" Padding="10,4"><TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarningFg}" TextWrapping="Wrap" /></Border>
+                                    <Border IsVisible="{Binding IsDangerStatus}" Background="{DynamicResource StatusDangerBg}" CornerRadius="999" Padding="10,4"><TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusDangerFg}" TextWrapping="Wrap" /></Border>
+                                    <Border IsVisible="{Binding IsNeutralStatus}" Background="{DynamicResource StatusNeutralBg}" CornerRadius="999" Padding="10,4"><TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusNeutralFg}" TextWrapping="Wrap" /></Border>
+                                </StackPanel></Grid></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" Foreground="{DynamicResource BrandTeal}" />
+
+                    <Border IsVisible="{Binding HasError}" Background="{DynamicResource StatusDangerBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="16">
+                        <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource StatusDangerFg}" />
+                    </Border>
+
+                    <!-- Empty State -->
+                    <Border IsVisible="{Binding HasNoDocuments}" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="14" Padding="40">
+                        <StackPanel HorizontalAlignment="Center" Spacing="10">
+                            <Image Source="avares://UniFlow.Desktop/Assets/uni_chibi.png" Width="88" Height="88" HorizontalAlignment="Center" />
+                            <TextBlock Text="Aucun document disponible" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                            <TextBlock Text="Aucune donnée Firestore ne correspond à cette vue pour le moment." FontSize="12.5" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border IsVisible="{Binding HasNoSearchResults}" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="14" Padding="32">
+                        <StackPanel HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock Text="Aucun résultat pour cette recherche" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                            <TextBlock Text="Modifiez les termes saisis ou effacez les filtres pour retrouver les documents." FontSize="12.5" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                            <Button Content="Effacer les filtres" Command="{Binding ClearAllFiltersCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Rows -->
+                    <ItemsControl IsVisible="{Binding IsCardsViewVisible}" ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:CampusRow">
+                                <Border Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        CornerRadius="12" Padding="18,14" Margin="0,0,0,10">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <StackPanel Grid.Column="0" Spacing="4">
+                                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="4" HorizontalAlignment="Right">
+                                                <Border IsVisible="{Binding IsSuccessStatus}" Background="{DynamicResource StatusSuccessBg}" CornerRadius="999" Padding="10,4">
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusSuccessFg}" />
+                                                </Border>
+                                                <Border IsVisible="{Binding IsWarningStatus}" Background="{DynamicResource StatusWarningBg}" CornerRadius="999" Padding="10,4">
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarningFg}" />
+                                                </Border>
+                                                <Border IsVisible="{Binding IsDangerStatus}" Background="{DynamicResource StatusDangerBg}" CornerRadius="999" Padding="10,4">
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusDangerFg}" />
+                                                </Border>
+                                                <Border IsVisible="{Binding IsNeutralStatus}" Background="{DynamicResource StatusNeutralBg}" CornerRadius="999" Padding="10,4">
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource StatusNeutralFg}" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Id}" FontSize="10" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- Clean metadata chips -->
+                                        <ItemsControl IsVisible="{Binding HasDisplayFields}" ItemsSource="{Binding DisplayFields}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:CampusFieldItem">
+                                                    <Border Background="{DynamicResource SurfaceMuted}" CornerRadius="6" Padding="8,4" Margin="0,0,6,6">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <TextBlock Text="{Binding Key}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                                                            <TextBlock Text=":" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                                                            <TextBlock Text="{Binding Value}" FontSize="11" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

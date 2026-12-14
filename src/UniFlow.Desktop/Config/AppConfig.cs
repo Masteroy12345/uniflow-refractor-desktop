@@ -10,6 +10,8 @@ public static class AppConfig
     public const string DefaultFirebaseProjectId = "uniflow-d79e0";
     public const string FirebaseApiKeyEnv = "UNIFLOW_FIREBASE_API_KEY";
     public const string FirebaseProjectIdEnv = "UNIFLOW_FIREBASE_PROJECT_ID";
+    public const string GoogleOAuthClientIdEnv = "UNIFLOW_GOOGLE_CLIENT_ID";
+    public const string GoogleOAuthClientSecretEnv = "UNIFLOW_GOOGLE_CLIENT_SECRET";
 
     // Identité Microsoft Store enregistrée — ne pas renommer ni réidentifier.
     public const string StorePackageName = "KERNELFORGE.Uniflowwork";
@@ -25,6 +27,12 @@ public static class AppConfig
         FirstNonBlank(
             Environment.GetEnvironmentVariable(FirebaseApiKeyEnv),
             Environment.GetEnvironmentVariable("VITE_FIREBASE_API_KEY"));
+
+    public static string? GoogleOAuthClientId =>
+        FirstNonBlank(Environment.GetEnvironmentVariable(GoogleOAuthClientIdEnv));
+
+    public static string? GoogleOAuthClientSecret =>
+        FirstNonBlank(Environment.GetEnvironmentVariable(GoogleOAuthClientSecretEnv));
 
     public static string? MissingConfigurationMessage() =>
         ClientApiKey is null

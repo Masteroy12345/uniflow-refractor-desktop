@@ -1,0 +1,146 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:UniFlow.Desktop.ViewModels"
+             x:Class="UniFlow.Desktop.Views.AuthView"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Grid ColumnDefinitions="420,*">
+        <!-- Left brand panel -->
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceWhite}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0" Padding="40">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <Image Source="avares://UniFlow.Desktop/Assets/uniflow-mark.png" Width="36" Height="36" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="UniFlow" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrandNavy}" TextWrapping="Wrap" />
+                            <TextBlock Text="Campus numérique · Desktop" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{Binding ThemeToggleLabel}" Command="{Binding ToggleThemeCommand}"
+                            Background="{DynamicResource SurfaceMuted}" Foreground="{DynamicResource TextSecondary}"
+                            CornerRadius="8" Padding="10,5" FontSize="11" FontWeight="SemiBold" />
+                </Grid>
+
+                <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="18">
+                    <Border CornerRadius="16" ClipToBounds="True" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
+                        <Image Source="avares://UniFlow.Desktop/Assets/auth-duo.png" Stretch="UniformToFill" Height="220" />
+                    </Border>
+                    <TextBlock Text="Votre université, claire et synchronisée."
+                               FontSize="24" FontWeight="Bold" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Accédez à vos cours, emplois du temps, devoirs, notes et services institutionnels directement via Cloud Firestore."
+                               FontSize="13.5" TextWrapping="Wrap" LineHeight="21"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+
+                    <TextBlock Grid.Row="2" Text="{Binding ProjectBadge}" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <!-- Right form panel -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Border MaxWidth="460" Margin="48" Padding="36" CornerRadius="16"
+                    Background="{DynamicResource SurfaceWhite}"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="Connexion universitaire" IsVisible="{Binding !IsRegisterMode}"
+                               FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                    <TextBlock Text="Inscription étudiante" IsVisible="{Binding IsRegisterMode}"
+                               FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+
+                    <Border IsVisible="{Binding IsBusy}" Background="{DynamicResource SurfaceMuted}" CornerRadius="10" Padding="12">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ProgressBar IsIndeterminate="True" Width="64" Height="4" VerticalAlignment="Center" Foreground="{DynamicResource BrandTeal}" />
+                            <TextBlock Text="Connexion sécurisée en cours…" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border IsVisible="{Binding HasConfigWarning}" Background="{DynamicResource StatusWarningBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <TextBlock Text="{Binding ConfigWarning}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarningFg}" />
+                    </Border>
+
+                    <Border IsVisible="{Binding HasError}" Background="{DynamicResource StatusDangerBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusDangerFg}" />
+                    </Border>
+
+                    <Border IsVisible="{Binding HasStatus}" Background="{DynamicResource StatusSuccessBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusSuccessFg}" />
+                    </Border>
+
+                    <!-- Post-Google profile completion -->
+                    <StackPanel IsVisible="{Binding IsCompletingGoogleProfile}" Spacing="12">
+                        <TextBlock Text="Finalisez votre profil campus" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding PendingGoogleEmail}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrandTeal}" TextWrapping="Wrap" />
+                        <TextBox Watermark="Nom complet" Text="{Binding FullName}" />
+                        <ComboBox ItemsSource="{Binding AvailableUniversities}" SelectedItem="{Binding SelectedUniversity}" HorizontalAlignment="Stretch" MinHeight="44" />
+                        <ComboBox ItemsSource="{Binding AvailableFaculties}" SelectedItem="{Binding SelectedFaculty}" HorizontalAlignment="Stretch" MinHeight="44" />
+                        <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding AvailablePrograms}" SelectedItem="{Binding SelectedProgram}" HorizontalAlignment="Stretch" MinHeight="44" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableLevels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" MinHeight="44" />
+                        </Grid>
+                        <TextBox Watermark="Matricule étudiant (ex: 23V2011)" Text="{Binding StudentNumber}" />
+                        <Button Content="Enregistrer mon profil étudiant"
+                                Command="{Binding CompleteGoogleProfileCommand}" IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Background="{DynamicResource BrandTeal}" Foreground="White"
+                                Padding="16,11" CornerRadius="10" FontWeight="SemiBold" />
+                        <Button Content="Annuler et revenir à la connexion"
+                                Command="{Binding CancelGoogleProfileCommand}"
+                                HorizontalAlignment="Center" Background="Transparent"
+                                Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                    </StackPanel>
+
+                    <!-- Standard Login / Register + Direct Google button -->
+                    <StackPanel IsVisible="{Binding IsStandardAuthForm}" Spacing="12">
+                        <Button Content="Continuer avec Google"
+                                Command="{Binding LoginWithGoogleCommand}" IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Background="{DynamicResource SurfaceMuted}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                Foreground="{DynamicResource TextPrimary}"
+                                Padding="16,10" CornerRadius="10" FontWeight="SemiBold" />
+
+                        <TextBlock Text="— ou avec e-mail et mot de passe —" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+
+                        <!-- Register extra fields (sélecteurs UY1 en cascade) -->
+                        <StackPanel IsVisible="{Binding IsRegisterMode}" Spacing="10">
+                            <TextBox Watermark="Nom complet" Text="{Binding FullName}" />
+                            <ComboBox ItemsSource="{Binding AvailableUniversities}" SelectedItem="{Binding SelectedUniversity}" HorizontalAlignment="Stretch" MinHeight="44" />
+                            <ComboBox ItemsSource="{Binding AvailableFaculties}" SelectedItem="{Binding SelectedFaculty}" HorizontalAlignment="Stretch" MinHeight="44" />
+                            <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
+                                <ComboBox Grid.Column="0" ItemsSource="{Binding AvailablePrograms}" SelectedItem="{Binding SelectedProgram}" HorizontalAlignment="Stretch" MinHeight="44" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableLevels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" MinHeight="44" />
+                            </Grid>
+                            <TextBox Watermark="Matricule étudiant (ex: 23V2011)" Text="{Binding StudentNumber}" />
+                        </StackPanel>
+
+                        <TextBox Watermark="Adresse e-mail universitaire" Text="{Binding Email}" />
+                        <TextBox Watermark="Mot de passe" PasswordChar="•" Text="{Binding Password}" />
+
+                        <Button Content="Se connecter" IsVisible="{Binding !IsRegisterMode}"
+                                Command="{Binding LoginCommand}" IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Background="{DynamicResource BrandNavy}" Foreground="White"
+                                Padding="16,11" CornerRadius="10" FontWeight="SemiBold" />
+
+                        <Button Content="Créer mon compte étudiant" IsVisible="{Binding IsRegisterMode}"
+                                Command="{Binding RegisterCommand}" IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Background="{DynamicResource BrandTeal}" Foreground="White"
+                                Padding="16,11" CornerRadius="10" FontWeight="SemiBold" />
+
+                        <Button Content="Pas encore de compte ? S’inscrire" IsVisible="{Binding !IsRegisterMode}"
+                                Command="{Binding ToggleAuthModeCommand}"
+                                HorizontalAlignment="Center" Background="Transparent"
+                                Foreground="{DynamicResource BrandNavy}" FontSize="12.5" />
+
+                        <Button Content="Déjà inscrit ? Se connecter" IsVisible="{Binding IsRegisterMode}"
+                                Command="{Binding ToggleAuthModeCommand}"
+                                HorizontalAlignment="Center" Background="Transparent"
+                                Foreground="{DynamicResource BrandNavy}" FontSize="12.5" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -79,10 +79,71 @@ public sealed class CampusContractTests
     }
 
     [Fact]
-    public void StructuredQueryCapsLimitTo100()
+    public void StructuredQueryCapsByCollection()
     {
         var plan = CampusContract.BuildQueryPlan("academic_courses", MakeUser("student"));
         var json = CampusFirestoreService.BuildStructuredQuery(plan, limit: 500);
-        Assert.Equal(100, json["structuredQuery"]!["limit"]!.GetValue<int>());
+        Assert.Equal(500, json["structuredQuery"]!["limit"]!.GetValue<int>());
+        Assert.Equal(2500, CampusFirestoreService.MaxLimitForCollection("academic_schedules"));
+        Assert.Equal(2500, CampusFirestoreService.MaxLimitForCollection("academic_courses"));
+        Assert.Equal(250, CampusFirestoreService.MaxLimitForCollection("classrooms"));
+        Assert.Equal(100, CampusFirestoreService.MaxLimitForCollection("academic_grades"));
+    }
+
+    [Fact]
+    public void WeeklyMatrixKeepsDynamicSlotsIncludingIct4dMorning()
+    {
+        CampusRow Row(string id, string day, string start, string end) => new(id, id, "", null,
+            new Dictionary<string, string> { ["day"] = day, ["startsAt"] = start, ["endsAt"] = end, ["courseCode"] = id });
+        var rows = new[] { Row("ICT4D", "Lundi", "08:00", "11:00"), Row("SIGL", "Mardi", "09h00", "12h00"), Row("ENR", "Jeudi", "14:00", "16:00") };
+        var matrix = CampusTableHelper.BuildWeeklyMatrix(rows);
+        Assert.Equal(3, matrix.Count);
+        Assert.Contains(matrix, slot => slot.TimeRange == "08:00–11:00" && slot.Lundi.Count == 1);
+        Assert.Equal(3, matrix.Sum(slot => slot.Lundi.Count + slot.Mardi.Count + slot.Mercredi.Count + slot.Jeudi.Count + slot.Vendredi.Count + slot.Samedi.Count));
+    }
+
+    [Fact]
+    public void SortRowsOrdersScheduleAndNumericCapacity()
+    {
+        CampusRow Row(string id, string day, string start, string capacity) => new(id, id, "", null,
+            new Dictionary<string, string> { ["day"] = day, ["startsAt"] = start, ["endsAt"] = "12:00", ["capacity"] = capacity });
+        var rows = new[] { Row("late", "Mardi", "08:00", "100"), Row("early", "Lundi", "10:00", "20"), Row("first", "Lundi", "08:00", "5") };
+        Assert.Equal(new[] { "first", "early", "late" }, CampusTableHelper.SortRows(rows, "schedule", false).Select(r => r.Id));
+        Assert.Equal(new[] { "first", "early", "late" }, CampusTableHelper.SortRows(rows, "capacity", false).Select(r => r.Id));
+        Assert.Equal(new[] { "late", "early", "first" }, CampusTableHelper.SortRows(rows, "capacity", true).Select(r => r.Id));
+    }
+
+    [Fact]
+    public void StatusToneClassificationMatchesDesignSystem()
+    {
+        Assert.Equal(StatusTone.Success, CampusContract.ClassifyStatus("active"));
+        Assert.Equal(StatusTone.Success, CampusContract.ClassifyStatus("PAID"));
+        Assert.Equal(StatusTone.Warning, CampusContract.ClassifyStatus("pending"));
+        Assert.Equal(StatusTone.Danger, CampusContract.ClassifyStatus("suspended"));
+        Assert.Equal(StatusTone.Neutral, CampusContract.ClassifyStatus("archived"));
+    }
+
+    [Fact]
+    public void CampusRowDisplayFieldsExcludeReservedKeysAndCapAtSix()
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["uid"] = "secret",
+            ["universityId"] = "uy1",
+            ["title"] = "Algorithmique",
+            ["code"] = "INF201",
+            ["credits"] = "6",
+            ["semester"] = "S1",
+            ["room"] = "Amphi 100",
+            ["teacher"] = "Dr. Mbarga",
+            ["day"] = "Lundi",
+            ["extra"] = "IgnoredBecauseCap6"
+        };
+        var row = new CampusRow("doc-1", "Algorithmique", "INF201", "published", fields);
+
+        Assert.True(row.IsSuccessStatus);
+        Assert.True(row.HasDisplayFields);
+        Assert.Equal(6, row.DisplayFields.Count);
+        Assert.DoesNotContain(row.DisplayFields, kv => kv.Key == "uid" || kv.Key == "universityId" || kv.Key == "title");
     }
 }
