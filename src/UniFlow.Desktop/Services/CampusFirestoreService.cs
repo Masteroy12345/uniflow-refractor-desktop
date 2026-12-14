@@ -53,6 +53,7 @@ public sealed class CampusFirestoreService
             var name = doc["name"]?.GetValue<string>() ?? string.Empty;
             var id = name.Contains('/') ? name[(name.LastIndexOf('/') + 1)..] : name;
             var fields = DecodeFields(doc["fields"] as JsonObject);
+            fields["__collection"] = plan.Collection;
             rows.Add(ToRow(id, fields));
         }
 
@@ -130,8 +131,71 @@ public sealed class CampusFirestoreService
     public static int MaxLimitForCollection(string collection) => collection switch
     {
         "academic_schedules" or "academic_courses" => 2500,
+        "users" => 500,
+        "academic_enrollments" or "academic_submissions" or "tuition_payments" => 300,
         "classrooms" => 250,
+        "academic_grades" => 100,
         _ => 100
+    };
+
+    public static string BuildPatchUrl(string projectId, string collection, string docId, IEnumerable<string> fieldPaths, string apiKey)
+    {
+        var fields = fieldPaths.Append("updatedAt").Distinct(StringComparer.Ordinal);
+        var masks = string.Join("&", fields.Select(field => $"updateMask.fieldPaths={Uri.EscapeDataString(field)}"));
+        return $"{FirestoreBase}{Uri.EscapeDataString(projectId)}/databases/(default)/documents/{Uri.EscapeDataString(collection)}/{Uri.EscapeDataString(docId)}?{masks}&key={Uri.EscapeDataString(apiKey)}";
+    }
+
+    public async Task PatchDocumentAsync(string collection, string docId, IReadOnlyDictionary<string, object> patch, string? targetUidField = null, CancellationToken ct = default)
+    {
+        var user = _auth.CurrentUser ?? throw new InvalidOperationException("Session utilisateur requise.");
+        var safePatch = AdminValidationRules.ValidatePatchForCollection(collection, docId, patch, user.Uid, targetUidField);
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var fields = new JsonObject();
+        foreach (var (name, value) in safePatch) fields[name] = FirestoreValue(value);
+        fields["updatedAt"] = new JsonObject { ["timestampValue"] = now };
+        var token = await _auth.GetValidIdTokenAsync(ct);
+        var url = BuildPatchUrl(AppConfig.ProjectId, collection, docId, safePatch.Keys, AppConfig.ClientApiKey!);
+        using var req = new HttpRequestMessage(HttpMethod.Patch, url) { Content = new StringContent(new JsonObject { ["fields"] = fields }.ToJsonString(), Encoding.UTF8, "application/json") };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await _http.SendAsync(req, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Mise à jour Firestore ({collection}/{docId}) refusée (HTTP {(int)response.StatusCode}) : {ExtractError(body)}");
+    }
+
+    public async Task TryNotifyStudentAsync(string? recipientUid, string title, string message, CancellationToken ct = default)
+    {
+        var user = _auth.CurrentUser;
+        if (user is null || string.IsNullOrWhiteSpace(recipientUid) || string.IsNullOrWhiteSpace(user.UniversityId) || string.IsNullOrWhiteSpace(title)) return;
+        try
+        {
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            var fields = new JsonObject
+            {
+                ["recipientUid"] = new JsonObject { ["stringValue"] = recipientUid },
+                ["universityId"] = new JsonObject { ["stringValue"] = user.UniversityId },
+                ["title"] = new JsonObject { ["stringValue"] = title },
+                ["message"] = new JsonObject { ["stringValue"] = message ?? string.Empty },
+                ["read"] = new JsonObject { ["booleanValue"] = false },
+                ["createdAt"] = new JsonObject { ["timestampValue"] = now },
+                ["createdBy"] = new JsonObject { ["stringValue"] = user.Uid }
+            };
+            var token = await _auth.GetValidIdTokenAsync(ct);
+            var url = $"{FirestoreBase}{Uri.EscapeDataString(AppConfig.ProjectId)}/databases/(default)/documents/notifications?key={Uri.EscapeDataString(AppConfig.ClientApiKey!)}";
+            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(new JsonObject { ["fields"] = fields }.ToJsonString(), Encoding.UTF8, "application/json") };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await _http.SendAsync(req, ct);
+        }
+        catch { }
+    }
+
+    private static JsonObject FirestoreValue(object value) => value switch
+    {
+        bool b => new JsonObject { ["booleanValue"] = b },
+        int i => new JsonObject { ["integerValue"] = i.ToString() },
+        long l => new JsonObject { ["integerValue"] = l.ToString() },
+        double d => new JsonObject { ["doubleValue"] = d },
+        _ => new JsonObject { ["stringValue"] = value.ToString() ?? string.Empty }
     };
 
     private static JsonObject FieldFilterNode(QueryFilter filter)

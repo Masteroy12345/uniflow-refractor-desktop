@@ -146,4 +146,43 @@ public sealed class CampusContractTests
         Assert.Equal(6, row.DisplayFields.Count);
         Assert.DoesNotContain(row.DisplayFields, kv => kv.Key == "uid" || kv.Key == "universityId" || kv.Key == "title");
     }
+
+    [Fact]
+    public void AdminUserPatchSanitizesOnlyAllowedFields()
+    {
+        foreach (var key in new[] { "universityId", "uid", "email" })
+            Assert.Throws<ArgumentException>(() => AdminValidationRules.SanitizeUserPatch(new Dictionary<string, object> { [key] = "x" }));
+        Assert.Throws<ArgumentException>(() => AdminValidationRules.SanitizeUserPatch(new Dictionary<string, object> { ["role"] = "root" }));
+        var clean = AdminValidationRules.SanitizeUserPatch(new Dictionary<string, object> { ["role"] = " ADMIN ", ["status"] = " ACTIVE ", ["facultyId"] = "fs", ["programId"] = "ICT4D", ["level"] = "L2", ["studentNumber"] = "A1" });
+        Assert.Equal("admin", clean["role"]); Assert.Equal("active", clean["status"]);
+        Assert.Equal("fs", clean["facultyId"]); Assert.Equal("ICT4D", clean["programId"]); Assert.Equal("L2", clean["level"]); Assert.Equal("A1", clean["studentNumber"]);
+    }
+
+    [Fact]
+    public void AdminPatchBlocksSelfEscalationAndUnpublishingProtectedCollections()
+    {
+        Assert.Throws<InvalidOperationException>(() => AdminValidationRules.ValidatePatchForCollection("users", "self", new Dictionary<string, object> { ["role"] = "admin" }, "self"));
+        Assert.Throws<InvalidOperationException>(() => AdminValidationRules.ValidatePatchForCollection("users", "other", new Dictionary<string, object> { ["status"] = "suspended" }, "self", "self"));
+        foreach (var collection in new[] { "scholarships", "academic_library" })
+            Assert.Throws<ArgumentException>(() => AdminValidationRules.ValidatePatchForCollection(collection, "doc", new Dictionary<string, object> { ["isPublished"] = false }, "admin"));
+    }
+
+    [Fact]
+    public void ValidationRecognizesRestBooleanLabelsAndPublicationActions()
+    {
+        CampusRow Row(string published) => new("doc", "Cours", "", "published", new Dictionary<string, string> { ["isPublished"] = published });
+        var unpublished = Row("Non"); var published = Row("Oui");
+        Assert.True(AdminValidationRules.IsPending(unpublished, "academic_schedules"));
+        Assert.False(AdminValidationRules.IsPending(published, "academic_courses"));
+        Assert.Contains(AdminValidationRules.GetActions("academic_schedules", unpublished, "teacher", "t"), a => a.Label == "Publier");
+        Assert.Contains(AdminValidationRules.GetActions("academic_courses", published, "teacher", "t"), a => a.Label == "Dépublier");
+    }
+
+    [Fact]
+    public void BuildPatchUrlContainsEveryUpdateMaskAndApiKey()
+    {
+        var url = CampusFirestoreService.BuildPatchUrl("project", "users", "doc", new[] { "role", "status", "role" }, "api key");
+        Assert.Contains("updateMask.fieldPaths=role", url); Assert.Contains("updateMask.fieldPaths=status", url);
+        Assert.Contains("updateMask.fieldPaths=updatedAt", url); Assert.Contains("key=api%20key", url);
+    }
 }

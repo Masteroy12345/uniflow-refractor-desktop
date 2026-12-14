@@ -52,6 +52,32 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string? _selectedCategoryFilter;
     [ObservableProperty] private CampusSortOption? _selectedSortOption;
     [ObservableProperty] private bool _isSortDescending;
+    [ObservableProperty] private CampusRow? _selectedRow;
+    [ObservableProperty] private bool _isPendingOnlyFilter;
+    [ObservableProperty] private string? _selectedValidationCategory;
+    [ObservableProperty] private string? _selectedUserRoleToAssign;
+    [ObservableProperty] private Uy1FacultyOption? _selectedEditFaculty;
+    [ObservableProperty] private Uy1ProgramOption? _selectedEditProgram;
+    [ObservableProperty] private string? _selectedEditLevel;
+    [ObservableProperty] private string _editStudentNumber = string.Empty;
+    private IReadOnlyList<AdminValidationAction> _selectedActions = [];
+    public ObservableCollection<string> ValidationCategoryFilters { get; } = [];
+    public IReadOnlyList<string> AvailableRoles => AdminValidationRules.AllowedRoles;
+    public IReadOnlyList<Uy1FacultyOption> EditFaculties => Uy1Catalog.Universities.FirstOrDefault(u => u.Id == CurrentUser?.UniversityId)?.Faculties ?? Uy1Catalog.Universities[0].Faculties;
+    public IReadOnlyList<Uy1ProgramOption> EditPrograms => SelectedEditFaculty?.Programs ?? [];
+    public IReadOnlyList<string> EditLevels => SelectedEditProgram?.Levels ?? [];
+    public int PendingValidationsCount => _allRows.Count(r => AdminValidationRules.IsPending(r, r.SourceCollection));
+    public bool IsValidationsModule => SelectedModule?.Key == "validations";
+    public bool CanBulkApprovePending => IsValidationsModule && PendingValidationsCount > 0;
+    public bool HasPrimaryAction => _selectedActions.Count > 0;
+    public string PrimaryActionLabel => _selectedActions.ElementAtOrDefault(0)?.Label ?? string.Empty;
+    public bool HasSecondaryAction => _selectedActions.Count > 1;
+    public string SecondaryActionLabel => _selectedActions.ElementAtOrDefault(1)?.Label ?? string.Empty;
+    public bool HasDangerAction => _selectedActions.Count > 2;
+    public string DangerActionLabel => _selectedActions.ElementAtOrDefault(2)?.Label ?? string.Empty;
+    public bool CanManageSelectedUser => CurrentUser is { } current && CampusContract.NormalizeRole(current.Role) == "admin" && SelectedRow?.SourceCollection == "users" && SelectedRow.Id != current.Uid && SelectedRow.FieldValue("uid") != current.Uid;
+    public bool CanShowValidationPanel => SelectedRow is not null && (HasPrimaryAction || HasSecondaryAction || HasDangerAction || CanManageSelectedUser);
+    public string SelectedRowSummary => SelectedRow is null ? string.Empty : string.Join(" · ", new[] { SelectedRow.Subtitle, SelectedRow.FieldValue("email"), SelectedRow.FieldValue("studentNumber") }.Where(v => !string.IsNullOrWhiteSpace(v)));
     public ObservableCollection<string> FacultyFilters { get; } = [];
     public ObservableCollection<string> ProgramFilters { get; } = [];
     public ObservableCollection<string> LevelFilters { get; } = [];
@@ -161,6 +187,20 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedLevelFilterChanged(string? value) { ApplyFilter(); NotifyResultState(); }
     partial void OnSelectedTypeFilterChanged(string? value) { ApplyFilter(); NotifyResultState(); }
     partial void OnSelectedCategoryFilterChanged(string? value) { ApplyFilter(); NotifyResultState(); }
+    partial void OnSelectedValidationCategoryChanged(string? value) => ApplyFilter();
+    partial void OnIsPendingOnlyFilterChanged(bool value) => ApplyFilter();
+    partial void OnSelectedEditFacultyChanged(Uy1FacultyOption? value) { OnPropertyChanged(nameof(EditPrograms)); SelectedEditProgram = value?.Programs.FirstOrDefault(); }
+    partial void OnSelectedEditProgramChanged(Uy1ProgramOption? value) { OnPropertyChanged(nameof(EditLevels)); SelectedEditLevel = value?.Levels.FirstOrDefault(); }
+    partial void OnSelectedRowChanged(CampusRow? value)
+    {
+        var collection = value?.SourceCollection;
+        if (string.IsNullOrWhiteSpace(collection)) collection = SelectedModule?.Collection ?? string.Empty;
+        _selectedActions = value is not null && CurrentUser is not null ? AdminValidationRules.GetActions(collection, value, CurrentUser.Role, CurrentUser.Uid) : [];
+        OnPropertyChanged(nameof(HasPrimaryAction)); OnPropertyChanged(nameof(PrimaryActionLabel)); OnPropertyChanged(nameof(HasSecondaryAction));
+        OnPropertyChanged(nameof(SecondaryActionLabel)); OnPropertyChanged(nameof(HasDangerAction)); OnPropertyChanged(nameof(DangerActionLabel));
+        OnPropertyChanged(nameof(CanShowValidationPanel)); OnPropertyChanged(nameof(SelectedRowSummary)); OnPropertyChanged(nameof(CanManageSelectedUser));
+        if (value is not null && collection == "users" && CanManageSelectedUser) InitializeUserEditor(value);
+    }
 
     partial void OnIsDarkThemeChanged(bool value)
     {
@@ -179,6 +219,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedModuleChanged(CampusModuleItem? value)
     {
+        SelectedRow = null;
         SelectedFacultyFilter = SelectedProgramFilter = SelectedLevelFilter = SelectedTypeFilter = SelectedCategoryFilter = null;
         _allRows.Clear();
         Rows.Clear();
@@ -188,9 +229,22 @@ public partial class MainWindowViewModel : ObservableObject
         ViewMode = value?.Collection switch { "academic_schedules" => "matrix", "academic_courses" or "classrooms" => "table", _ => "cards" };
         SelectedSortOption = SortOptions.FirstOrDefault(o => o.Key == (value?.Collection == "academic_schedules" ? "schedule" : value?.Collection == "classrooms" ? "capacity" : "default"));
         OnPropertyChanged(nameof(CanShowMatrixView));
+        OnPropertyChanged(nameof(IsValidationsModule));
+        OnPropertyChanged(nameof(CanBulkApprovePending));
         NotifyResultState();
         if (value is not null && IsAuthenticated)
             _ = LoadSelectedModuleAsync();
+    }
+
+    private void InitializeUserEditor(CampusRow row)
+    {
+        SelectedUserRoleToAssign = AdminValidationRules.AllowedRoles.Contains(row.FieldValue("role"), StringComparer.Ordinal) ? row.FieldValue("role") : "student";
+        var faculty = EditFaculties.FirstOrDefault(f => f.Id == row.FieldValue("facultyId")) ?? EditFaculties.FirstOrDefault();
+        SelectedEditFaculty = faculty;
+        SelectedEditProgram = faculty?.Programs.FirstOrDefault(p => p.Id == row.FieldValue("programId")) ?? faculty?.Programs.FirstOrDefault();
+        SelectedEditLevel = EditLevels.Contains(row.FieldValue("level")) ? row.FieldValue("level") : EditLevels.FirstOrDefault();
+        EditStudentNumber = row.FieldValue("studentNumber");
+        OnPropertyChanged(nameof(EditFaculties));
     }
 
     [RelayCommand] private void SetViewMode(string mode) { if (mode is "matrix" or "table" or "cards") ViewMode = mode; }
@@ -406,6 +460,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void Logout()
     {
         _auth.Logout();
+        SelectedRow = null;
         CurrentUser = null;
         IsAuthenticated = false;
         Modules.Clear();
@@ -440,6 +495,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (role is "student" or "admin")
             items.Add(new("tuition", "Frais de scolarité", "Services", "Paiements et reçus institutionnels.", "tuition_payments", "paiements.png"));
         if (role == "admin")
+            items.Insert(0, new("validations", "Validations", "Administration", "Centre de validation campus (comptes, inscriptions, paiements, cours, notes).", null, "coordination.png"));
+        if (role == "admin")
             items.Add(new("directory", "Annuaire", "Administration", "Annuaire universitaire (admin).", "users", "students.png"));
 
         foreach (var item in items) Modules.Add(item);
@@ -447,17 +504,32 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadSelectedModuleAsync()
     {
-        if (SelectedModule?.Collection is null) return;
+        if (SelectedModule is null || (SelectedModule.Collection is null && SelectedModule.Key != "validations")) return;
         IsBusy = true;
         ErrorMessage = null;
         StatusMessage = null;
         try
         {
-            var data = await _firestore.ListAsync(SelectedModule.Collection);
             _allRows.Clear();
-            _allRows.AddRange(data);
+            if (SelectedModule.Key == "validations")
+            {
+                var failures = new List<Exception>();
+                var loadedCollections = new List<string>();
+                foreach (var collection in AdminValidationRules.ValidatableCollections)
+                {
+                    try { _allRows.AddRange(await _firestore.ListAsync(collection)); loadedCollections.Add(collection); }
+                    catch (Exception ex) { failures.Add(ex); }
+                }
+                ValidationCategoryFilters.Clear(); ValidationCategoryFilters.Add("Toutes");
+                foreach (var collection in AdminValidationRules.ValidatableCollections.Where(loadedCollections.Contains)) ValidationCategoryFilters.Add(AdminValidationRules.LabelForCollection(collection));
+                SelectedValidationCategory = "Toutes";
+                if (loadedCollections.Count == 0) throw new InvalidOperationException("Aucune collection de validation n’a pu être chargée.", failures.FirstOrDefault());
+                if (ViewMode == "matrix") ViewMode = "table";
+            }
+            else _allRows.AddRange(await _firestore.ListAsync(SelectedModule.Collection!));
             RebuildDependentFilters();
             ApplyFilter();
+            OnPropertyChanged(nameof(PendingValidationsCount)); OnPropertyChanged(nameof(CanBulkApprovePending));
         }
         catch (Exception ex)
         {
@@ -478,6 +550,7 @@ public partial class MainWindowViewModel : ObservableObject
         Rows.Clear();
         var q = SearchQuery.Trim();
         var filtered = _allRows.Where(row =>
+            (!IsValidationsModule || (SelectedValidationCategory is null or "Toutes" || AdminValidationRules.LabelForCollection(row.SourceCollection) == SelectedValidationCategory) && (!IsPendingOnlyFilter || AdminValidationRules.IsPending(row, row.SourceCollection))) &&
             (string.IsNullOrEmpty(SelectedFacultyFilter) || row.FacultyCodeDisplay.Equals(SelectedFacultyFilter, StringComparison.OrdinalIgnoreCase)) &&
             (string.IsNullOrEmpty(SelectedProgramFilter) || row.FieldValue("programId").Equals(SelectedProgramFilter, StringComparison.OrdinalIgnoreCase)) &&
             (string.IsNullOrEmpty(SelectedLevelFilter) || row.FieldValue("level").Equals(SelectedLevelFilter, StringComparison.OrdinalIgnoreCase)) &&
@@ -489,11 +562,103 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Rows.Add(row);
         }
+        if (SelectedRow is not null && !Rows.Contains(SelectedRow)) SelectedRow = null;
         var matrix = CampusTableHelper.BuildWeeklyMatrix(Rows);
         ScheduleMatrixRows.Clear(); foreach (var slot in matrix) ScheduleMatrixRows.Add(slot);
         ScheduleSummaryText = CampusTableHelper.ComputeScheduleSummary(Rows); OnPropertyChanged(nameof(ScheduleSummaryText));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(PendingValidationsCount)); OnPropertyChanged(nameof(CanBulkApprovePending));
         NotifyResultState();
+    }
+
+    [RelayCommand] private Task PrimaryActionAsync() => ExecuteSelectedActionAsync(_selectedActions.ElementAtOrDefault(0));
+    [RelayCommand] private Task SecondaryActionAsync() => ExecuteSelectedActionAsync(_selectedActions.ElementAtOrDefault(1));
+    [RelayCommand] private Task DangerActionAsync() => ExecuteSelectedActionAsync(_selectedActions.ElementAtOrDefault(2));
+
+    private async Task ExecuteSelectedActionAsync(AdminValidationAction? action)
+    {
+        if (IsBusy || SelectedRow is null || action is null || !AdminValidationRules.ValidatableCollections.Contains(SelectedRow.SourceCollection, StringComparer.Ordinal)) return;
+        ErrorMessage = null;
+        IsBusy = true;
+        try
+        {
+            var row = SelectedRow;
+            await _firestore.PatchDocumentAsync(row.SourceCollection, row.Id, action.Patch, row.FieldValue("uid"));
+            var recipient = row.FieldValue("studentUid"); if (string.IsNullOrWhiteSpace(recipient)) recipient = row.FieldValue("uid");
+            await _firestore.TryNotifyStudentAsync(recipient, action.NotifyTitle, action.NotifyMessage);
+            await LoadSelectedModuleAsync();
+            StatusMessage = action.NotifyMessage;
+        }
+        catch (Exception ex) { ErrorMessage = FriendlyError(ex); }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand] private Task ApproveSelectedAsync() => RunNamedSelectedActionAsync("approve");
+    [RelayCommand] private Task RejectSelectedAsync() => RunNamedSelectedActionAsync("reject");
+    private Task RunNamedSelectedActionAsync(string id) => ExecuteSelectedActionAsync(_selectedActions.FirstOrDefault(a => a.Id == id));
+
+    [RelayCommand]
+    private async Task BulkApprovePendingAsync()
+    {
+        if (IsBusy || !IsValidationsModule) return;
+        ErrorMessage = null;
+        IsBusy = true;
+        try
+        {
+        var pending = _allRows.Where(r => r.SourceCollection == "academic_enrollments" && AdminValidationRules.IsPending(r, r.SourceCollection)).ToList();
+        foreach (var row in pending) await _firestore.PatchDocumentAsync(row.SourceCollection, row.Id, new Dictionary<string, object> { ["status"] = "approved" }, row.FieldValue("uid"));
+        await LoadSelectedModuleAsync(); StatusMessage = $"{pending.Count} inscription(s) approuvée(s).";
+        }
+        catch (Exception ex) { ErrorMessage = FriendlyError(ex); }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task ToggleUserStatusSelectedAsync()
+    {
+        if (IsBusy || !CanManageSelectedUser || SelectedRow is null) return;
+        ErrorMessage = null; IsBusy = true;
+        try
+        {
+        var status = SelectedRow.Status?.Trim().Equals("active", StringComparison.OrdinalIgnoreCase) == true ? "suspended" : "active";
+        await _firestore.PatchDocumentAsync("users", SelectedRow.Id, new Dictionary<string, object> { ["status"] = status }, SelectedRow.FieldValue("uid"));
+        await LoadSelectedModuleAsync(); StatusMessage = "Statut du compte mis à jour.";
+        }
+        catch (Exception ex) { ErrorMessage = FriendlyError(ex); }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task ApplyUserRoleSelectedAsync()
+    {
+        if (IsBusy || !CanManageSelectedUser || SelectedRow is null || string.IsNullOrWhiteSpace(SelectedUserRoleToAssign)) return;
+        ErrorMessage = null; IsBusy = true;
+        try
+        {
+        await _firestore.PatchDocumentAsync("users", SelectedRow.Id, new Dictionary<string, object> { ["role"] = SelectedUserRoleToAssign }, SelectedRow.FieldValue("uid"));
+        await LoadSelectedModuleAsync(); StatusMessage = "Rôle du compte mis à jour.";
+        }
+        catch (Exception ex) { ErrorMessage = FriendlyError(ex); }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task SaveSelectedUserCursusAsync()
+    {
+        if (IsBusy || !CanManageSelectedUser || SelectedRow is null) return;
+        ErrorMessage = null; IsBusy = true;
+        try
+        {
+        var patch = new Dictionary<string, object>();
+        if (SelectedEditFaculty is not null) patch["facultyId"] = SelectedEditFaculty.Id;
+        if (SelectedEditProgram is not null) patch["programId"] = SelectedEditProgram.Id;
+        if (!string.IsNullOrWhiteSpace(SelectedEditLevel)) patch["level"] = SelectedEditLevel;
+        if (!string.IsNullOrWhiteSpace(EditStudentNumber)) patch["studentNumber"] = EditStudentNumber.Trim();
+        await _firestore.PatchDocumentAsync("users", SelectedRow.Id, patch, SelectedRow.FieldValue("uid"));
+        await LoadSelectedModuleAsync(); StatusMessage = "Cursus du compte enregistré.";
+        }
+        catch (Exception ex) { ErrorMessage = FriendlyError(ex); }
+        finally { IsBusy = false; }
     }
 
     private bool IsValidStudentProfile() =>

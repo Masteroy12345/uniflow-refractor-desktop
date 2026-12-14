@@ -58,6 +58,8 @@ public sealed record CampusRow(
     IReadOnlyDictionary<string, string> Fields)
 {
     public string FieldValue(string key) => Fields.TryGetValue(key, out var value) ? value : string.Empty;
+    public string SourceCollection => FieldValue("__collection");
+    public string CollectionLabel => string.IsNullOrWhiteSpace(SourceCollection) ? string.Empty : AdminValidationRules.LabelForCollection(SourceCollection);
     private string First(params string[] keys) => keys.Select(FieldValue).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
     public string CourseCode => First("courseCode", "code");
     public string CourseNameDisplay => First("courseName", "name", "title") is { Length: > 0 } name ? name : Title;
@@ -162,7 +164,7 @@ public static class CampusContract
     public static readonly IReadOnlySet<string> HiddenDisplayFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "id", "uid", "studentUid", "universityId", "programId", "facultyId",
-        "photoUrl", "fileUrl", "createdAt", "updatedAt", "submittedAt", "title", "name", "status"
+        "photoUrl", "fileUrl", "createdAt", "updatedAt", "submittedAt", "title", "name", "status", "__collection"
     };
 
     public static StatusTone ClassifyStatus(string? status)
