@@ -75,8 +75,8 @@
                         <TextBox Watermark="Nom complet" Text="{Binding FullName}" />
                         <ComboBox ItemsSource="{Binding AvailableUniversities}" SelectedItem="{Binding SelectedUniversity}" HorizontalAlignment="Stretch" MinHeight="44" />
                         <ComboBox ItemsSource="{Binding AvailableFaculties}" SelectedItem="{Binding SelectedFaculty}" HorizontalAlignment="Stretch" MinHeight="44" />
-                        <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
-                            <ComboBox Grid.Column="0" ItemsSource="{Binding AvailablePrograms}" SelectedItem="{Binding SelectedProgram}" HorizontalAlignment="Stretch" MinHeight="44" />
+                        <Grid ColumnDefinitions="*,110">
+                            <ComboBox Grid.Column="0" Margin="0,0,10,0" ItemsSource="{Binding AvailablePrograms}" SelectedItem="{Binding SelectedProgram}" HorizontalAlignment="Stretch" MinHeight="44" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableLevels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" MinHeight="44" />
                         </Grid>
                         <TextBox Watermark="Matricule étudiant (ex: 23V2011)" Text="{Binding StudentNumber}" />
@@ -107,8 +107,8 @@
                             <TextBox Watermark="Nom complet" Text="{Binding FullName}" />
                             <ComboBox ItemsSource="{Binding AvailableUniversities}" SelectedItem="{Binding SelectedUniversity}" HorizontalAlignment="Stretch" MinHeight="44" />
                             <ComboBox ItemsSource="{Binding AvailableFaculties}" SelectedItem="{Binding SelectedFaculty}" HorizontalAlignment="Stretch" MinHeight="44" />
-                            <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
-                                <ComboBox Grid.Column="0" ItemsSource="{Binding AvailablePrograms}" SelectedItem="{Binding SelectedProgram}" HorizontalAlignment="Stretch" MinHeight="44" />
+                            <Grid ColumnDefinitions="*,110">
+                                <ComboBox Grid.Column="0" Margin="0,0,10,0" ItemsSource="{Binding AvailablePrograms}" SelectedItem="{Binding SelectedProgram}" HorizontalAlignment="Stretch" MinHeight="44" />
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableLevels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" MinHeight="44" />
                             </Grid>
                             <TextBox Watermark="Matricule étudiant (ex: 23V2011)" Text="{Binding StudentNumber}" />

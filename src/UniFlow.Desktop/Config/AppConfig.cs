@@ -20,6 +20,23 @@ public static class AppConfig
     public const string StorePackageFamilyName = "KERNELFORGE.Uniflowwork_3wyzhk1x8xr0a";
     public const string StoreId = "9NGZKFGK98K6";
 
+    // Service UniFlow Visio Cloud (WebRTC + Signalisation WSS)
+    public const string VisioCloudHttpUrlEnv = "UNIFLOW_VISIO_HTTP_URL";
+    public const string VisioCloudWsUrlEnv = "UNIFLOW_VISIO_WS_URL";
+    public const string DefaultVisioCloudHttpUrl = "https://visio.plastitrace.site";
+    public const string DefaultVisioCloudWsUrl = "wss://visio.plastitrace.site/ws";
+    public const string DefaultVisioWebPortalUrl = "https://uniflow-web-test.vercel.app";
+
+    public static string VisioCloudHttpUrl =>
+        (FirstNonBlank(
+            Environment.GetEnvironmentVariable(VisioCloudHttpUrlEnv),
+            Environment.GetEnvironmentVariable("VITE_VISIO_HTTP_URL")) ?? DefaultVisioCloudHttpUrl).TrimEnd('/');
+
+    public static string VisioCloudWsUrl =>
+        (FirstNonBlank(
+            Environment.GetEnvironmentVariable(VisioCloudWsUrlEnv),
+            Environment.GetEnvironmentVariable("VITE_VISIO_WS_URL")) ?? DefaultVisioCloudWsUrl).TrimEnd('/');
+
     public static string ProjectId =>
         FirstNonBlank(Environment.GetEnvironmentVariable(FirebaseProjectIdEnv)) ?? DefaultFirebaseProjectId;
 

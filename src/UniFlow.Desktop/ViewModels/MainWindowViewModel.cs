@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UniFlow.Desktop.Config;
@@ -13,6 +15,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
     private readonly FirebaseAuthService _auth;
     private readonly CampusFirestoreService _firestore;
+    private readonly VisioHubService _visioHub;
     private readonly List<CampusRow> _allRows = [];
 
     [ObservableProperty] private bool _isAuthenticated;
@@ -60,6 +63,18 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private Uy1ProgramOption? _selectedEditProgram;
     [ObservableProperty] private string? _selectedEditLevel;
     [ObservableProperty] private string _editStudentNumber = string.Empty;
+    [ObservableProperty] private VisioRoomSummary? _selectedVisioRoom;
+    [ObservableProperty] private string _visioConnectionStatus = "Prêt · Cloud visio.plastitrace.site";
+    [ObservableProperty] private bool _isVisioConnected;
+    [ObservableProperty] private string _newVisioRoomCode = string.Empty;
+    [ObservableProperty] private string _newVisioRoomTitle = string.Empty;
+    [ObservableProperty] private string _visioChatInput = string.Empty;
+    public ObservableCollection<VisioRoomSummary> VisioRooms { get; } = [];
+    public ObservableCollection<VisioPeerSummary> VisioPeers { get; } = [];
+    public ObservableCollection<VisioChatEntry> VisioChatMessages { get; } = [];
+    public bool IsVisioModule => SelectedModule?.Key == "visio";
+    public bool IsStandardDataModule => !IsVisioModule;
+    public string ActiveVisioDirectUrl => VisioHubService.BuildDirectVideoUrl(SelectedVisioRoom?.Id ?? "INF204-AMPHI");
     private IReadOnlyList<AdminValidationAction> _selectedActions = [];
     public ObservableCollection<string> ValidationCategoryFilters { get; } = [];
     public IReadOnlyList<string> AvailableRoles => AdminValidationRules.AllowedRoles;
@@ -76,7 +91,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool HasDangerAction => _selectedActions.Count > 2;
     public string DangerActionLabel => _selectedActions.ElementAtOrDefault(2)?.Label ?? string.Empty;
     public bool CanManageSelectedUser => CurrentUser is { } current && CampusContract.NormalizeRole(current.Role) == "admin" && SelectedRow?.SourceCollection == "users" && SelectedRow.Id != current.Uid && SelectedRow.FieldValue("uid") != current.Uid;
-    public bool CanShowValidationPanel => SelectedRow is not null && (HasPrimaryAction || HasSecondaryAction || HasDangerAction || CanManageSelectedUser);
+    public bool CanShowValidationPanel => !IsVisioModule && SelectedRow is not null && (HasPrimaryAction || HasSecondaryAction || HasDangerAction || CanManageSelectedUser);
     public string SelectedRowSummary => SelectedRow is null ? string.Empty : string.Join(" · ", new[] { SelectedRow.Subtitle, SelectedRow.FieldValue("email"), SelectedRow.FieldValue("studentNumber") }.Where(v => !string.IsNullOrWhiteSpace(v)));
     public ObservableCollection<string> FacultyFilters { get; } = [];
     public ObservableCollection<string> ProgramFilters { get; } = [];
@@ -88,16 +103,16 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsMatrixView => ViewMode == "matrix";
     public bool IsTableView => ViewMode == "table";
     public bool IsCardsView => ViewMode == "cards";
-    public bool CanShowMatrixView => SelectedModule?.Collection == "academic_schedules";
+    public bool CanShowMatrixView => !IsVisioModule && SelectedModule?.Collection == "academic_schedules";
     public bool HasFacultyFilter => FacultyFilters.Count > 1;
     public bool HasProgramFilter => ProgramFilters.Count > 1;
     public bool HasLevelFilter => LevelFilters.Count > 1;
     public bool HasTypeFilter => TypeFilters.Count > 1;
     public bool HasCategoryFilter => CategoryFilters.Count > 1;
     public bool HasAnyActiveFilter => new[] { SelectedFacultyFilter, SelectedProgramFilter, SelectedLevelFilter, SelectedTypeFilter, SelectedCategoryFilter }.Any(v => !string.IsNullOrEmpty(v));
-    public bool IsMatrixViewVisible => IsMatrixView && !IsBusy && !HasError && Rows.Count > 0;
-    public bool IsTableViewVisible => IsTableView && !IsBusy && !HasError && Rows.Count > 0;
-    public bool IsCardsViewVisible => IsCardsView && !IsBusy && !HasError && Rows.Count > 0;
+    public bool IsMatrixViewVisible => !IsVisioModule && IsMatrixView && !IsBusy && !HasError && Rows.Count > 0;
+    public bool IsTableViewVisible => !IsVisioModule && IsTableView && !IsBusy && !HasError && Rows.Count > 0;
+    public bool IsCardsViewVisible => !IsVisioModule && IsCardsView && !IsBusy && !HasError && Rows.Count > 0;
     public string SortDirectionLabel => IsSortDescending ? "↓ Décroissant" : "↑ Croissant";
     public string ScheduleSummaryText { get; private set; } = "0 séances · 0 UE · 0 salles";
 
@@ -109,25 +124,90 @@ public partial class MainWindowViewModel : ObservableObject
     public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchQuery);
     public bool IsStandardAuthForm => !IsCompletingGoogleProfile;
     public string PendingGoogleEmail => _pendingGoogleIdentity?.Email ?? string.Empty;
-    public bool IsEmpty => !IsBusy && Rows.Count == 0 && !HasError;
-    public bool HasNoSearchResults => !IsBusy && !HasError && (HasSearchQuery || HasAnyActiveFilter) && _allRows.Count > 0 && Rows.Count == 0;
-    public bool HasNoDocuments => IsEmpty && !HasSearchQuery && !HasAnyActiveFilter;
+    public bool IsEmpty => !IsVisioModule && !IsBusy && Rows.Count == 0 && !HasError;
+    public bool HasNoSearchResults => !IsVisioModule && IsEmpty && !HasError && (HasSearchQuery || HasAnyActiveFilter) && _allRows.Count > 0 && Rows.Count == 0;
+    public bool HasNoDocuments => !IsVisioModule && IsEmpty && !HasSearchQuery && !HasAnyActiveFilter;
     public string ThemeToggleLabel => IsDarkTheme ? "Mode clair" : "Mode sombre";
     public string ResultsSummary =>
-        HasSearchQuery || HasAnyActiveFilter
-            ? $"{Rows.Count} / {_allRows.Count} documents"
-            : _allRows.Count == 0
-                ? "0 document"
-                : $"{Rows.Count} document{(Rows.Count > 1 ? "s" : "")}";
+        IsVisioModule
+            ? $"{VisioRooms.Count} salle{(VisioRooms.Count > 1 ? "s" : "")} Visio"
+            : HasSearchQuery || HasAnyActiveFilter
+                ? $"{Rows.Count} / {_allRows.Count} documents"
+                : _allRows.Count == 0
+                    ? "0 document"
+                    : $"{Rows.Count} document{(Rows.Count > 1 ? "s" : "")}";
 
     public ObservableCollection<CampusModuleItem> Modules { get; } = [];
     public ObservableCollection<CampusRow> Rows { get; } = [];
 
-    public MainWindowViewModel(FirebaseAuthService auth, CampusFirestoreService firestore)
+    public MainWindowViewModel(FirebaseAuthService auth, CampusFirestoreService firestore, VisioHubService? visioHub = null)
     {
         _auth = auth;
         _firestore = firestore;
+        _visioHub = visioHub ?? new VisioHubService();
+
+        _visioHub.ConnectionStateChanged += (connected, text) => RunOnUi(() =>
+        {
+            IsVisioConnected = connected;
+            VisioConnectionStatus = text;
+        });
+
+        _visioHub.WelcomeReceived += (_, peers, messages) => RunOnUi(() =>
+        {
+            VisioPeers.Clear();
+            foreach (var p in peers) VisioPeers.Add(p);
+            VisioChatMessages.Clear();
+            foreach (var m in messages) VisioChatMessages.Add(m);
+        });
+
+        _visioHub.PeerJoined += peer => RunOnUi(() =>
+        {
+            var existing = VisioPeers.FirstOrDefault(p => p.Id == peer.Id);
+            if (existing is not null) VisioPeers.Remove(existing);
+            VisioPeers.Add(peer);
+        });
+
+        _visioHub.PeerLeft += peerId => RunOnUi(() =>
+        {
+            var existing = VisioPeers.FirstOrDefault(p => p.Id == peerId);
+            if (existing is not null) VisioPeers.Remove(existing);
+        });
+
+        _visioHub.PeerStateChanged += (peerId, micOn, camOn, handRaised) => RunOnUi(() =>
+        {
+            for (var i = 0; i < VisioPeers.Count; i++)
+            {
+                var p = VisioPeers[i];
+                if (p.Id == peerId)
+                {
+                    VisioPeers[i] = p with
+                    {
+                        MicOn = micOn ?? p.MicOn,
+                        CamOn = camOn ?? p.CamOn,
+                        HandRaised = handRaised ?? p.HandRaised,
+                    };
+                    break;
+                }
+            }
+        });
+
+        _visioHub.ChatReceived += msg => RunOnUi(() =>
+        {
+            if (!VisioChatMessages.Any(m => m.Id == msg.Id))
+                VisioChatMessages.Add(msg);
+        });
     }
+
+    private static void RunOnUi(Action action)
+    {
+        if (Application.Current is null)
+            action();
+        else
+            Dispatcher.UIThread.Post(action);
+    }
+
+    partial void OnSelectedVisioRoomChanged(VisioRoomSummary? value) =>
+        OnPropertyChanged(nameof(ActiveVisioDirectUrl));
 
     partial void OnErrorMessageChanged(string? value)
     {
@@ -230,7 +310,11 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedSortOption = SortOptions.FirstOrDefault(o => o.Key == (value?.Collection == "academic_schedules" ? "schedule" : value?.Collection == "classrooms" ? "capacity" : "default"));
         OnPropertyChanged(nameof(CanShowMatrixView));
         OnPropertyChanged(nameof(IsValidationsModule));
+        OnPropertyChanged(nameof(IsVisioModule));
+        OnPropertyChanged(nameof(IsStandardDataModule));
         OnPropertyChanged(nameof(CanBulkApprovePending));
+        if (value?.Key != "visio" && IsVisioConnected)
+            _ = _visioHub.DisconnectAsync();
         NotifyResultState();
         if (value is not null && IsAuthenticated)
             _ = LoadSelectedModuleAsync();
@@ -285,9 +369,13 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void NotifyResultState()
     {
+        OnPropertyChanged(nameof(IsVisioModule));
+        OnPropertyChanged(nameof(IsStandardDataModule));
+        OnPropertyChanged(nameof(ActiveVisioDirectUrl));
         OnPropertyChanged(nameof(HasAnyActiveFilter));
         OnPropertyChanged(nameof(HasNoSearchResults));
         OnPropertyChanged(nameof(HasNoDocuments));
+        OnPropertyChanged(nameof(CanShowValidationPanel));
         OnPropertyChanged(nameof(ResultsSummary));
         OnPropertyChanged(nameof(IsMatrixViewVisible));
         OnPropertyChanged(nameof(IsTableViewVisible));
@@ -459,10 +547,15 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void Logout()
     {
+        _ = _visioHub.DisconnectAsync();
         _auth.Logout();
         SelectedRow = null;
         CurrentUser = null;
         IsAuthenticated = false;
+        IsVisioConnected = false;
+        VisioRooms.Clear();
+        VisioPeers.Clear();
+        VisioChatMessages.Clear();
         Modules.Clear();
         _allRows.Clear();
         Rows.Clear();
@@ -487,6 +580,7 @@ public partial class MainWindowViewModel : ObservableObject
             new("attendance", "Présences", "Campus", "Relevés de présence.", "attendance_records", "attendance.png"),
             new("sessions", "Séances d’appel", "Campus", "Registre des séances d’émargement.", "attendance_sessions", "coordination.png"),
             new("classrooms", "Salles", "Campus", "Salles de cours et capacités.", "classrooms", "rooms.png"),
+            new("visio", "Visioconférence", "Communication", "Salles vidéo HD WebRTC, chat temps réel et relais visio.plastitrace.site.", null, "visio.png"),
             new("library", "Bibliothèque", "Campus", "Ressources académiques publiées.", "academic_library", "library.png"),
             new("notifications", "Notifications", "Général", "Annonces institutionnelles.", "notifications", "notifications.png"),
             new("scholarships", "Bourses", "Services", "Dispositifs de bourses publiés.", "scholarships", "bourses.png"),
@@ -504,13 +598,23 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadSelectedModuleAsync()
     {
-        if (SelectedModule is null || (SelectedModule.Collection is null && SelectedModule.Key != "validations")) return;
+        if (SelectedModule is null || (SelectedModule.Collection is null && SelectedModule.Key is not ("validations" or "visio"))) return;
         IsBusy = true;
         ErrorMessage = null;
         StatusMessage = null;
         try
         {
             _allRows.Clear();
+            if (SelectedModule.Key == "visio")
+            {
+                var rooms = await _visioHub.ListRoomsAsync();
+                var prevId = SelectedVisioRoom?.Id;
+                VisioRooms.Clear();
+                foreach (var r in rooms) VisioRooms.Add(r);
+                SelectedVisioRoom = VisioRooms.FirstOrDefault(r => r.Id == prevId) ?? VisioRooms.FirstOrDefault();
+                NotifyResultState();
+                return;
+            }
             if (SelectedModule.Key == "validations")
             {
                 var failures = new List<Exception>();
@@ -659,6 +763,90 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception ex) { ErrorMessage = FriendlyError(ex); }
         finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task JoinSelectedVisioRoomAsync()
+    {
+        if (SelectedVisioRoom is null || CurrentUser is null) return;
+        ErrorMessage = null;
+        try
+        {
+            await _visioHub.ConnectRoomAsync(SelectedVisioRoom.Id, CurrentUser.DisplayName, CurrentUser.Role);
+            StatusMessage = $"Connecté au canal Visio {SelectedVisioRoom.Id} sur visio.plastitrace.site.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = FriendlyError(ex);
+        }
+    }
+
+    [RelayCommand]
+    private async Task LeaveVisioRoomAsync()
+    {
+        await _visioHub.DisconnectAsync();
+        VisioPeers.Clear();
+        StatusMessage = "Canal Visio quitté.";
+    }
+
+    [RelayCommand]
+    private async Task CreateVisioRoomAsync()
+    {
+        if (CurrentUser is null) return;
+        var code = string.IsNullOrWhiteSpace(NewVisioRoomCode) ? $"UY1-{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 10000}" : NewVisioRoomCode.Trim();
+        var title = string.IsNullOrWhiteSpace(NewVisioRoomTitle) ? $"Séance {code}" : NewVisioRoomTitle.Trim();
+        ErrorMessage = null;
+        IsBusy = true;
+        try
+        {
+            var created = await _visioHub.CreateRoomAsync(code, title, CurrentUser.DisplayName, code);
+            await LoadSelectedModuleAsync();
+            if (created is not null)
+                SelectedVisioRoom = VisioRooms.FirstOrDefault(r => r.Id == created.Id) ?? created;
+            NewVisioRoomCode = string.Empty;
+            NewVisioRoomTitle = string.Empty;
+            StatusMessage = $"Salle {code} créée sur visio.plastitrace.site.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = FriendlyError(ex);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SendVisioChatAsync()
+    {
+        if (string.IsNullOrWhiteSpace(VisioChatInput)) return;
+        var text = VisioChatInput.Trim();
+        VisioChatInput = string.Empty;
+        try
+        {
+            if (!IsVisioConnected && SelectedVisioRoom is not null && CurrentUser is not null)
+                await _visioHub.ConnectRoomAsync(SelectedVisioRoom.Id, CurrentUser.DisplayName, CurrentUser.Role);
+            await _visioHub.SendChatAsync(text);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = FriendlyError(ex);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSelectedVisioInBrowser()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(ActiveVisioDirectUrl) { UseShellExecute = true });
+            StatusMessage = $"Salle vidéo HD ouverte dans votre navigateur ({ActiveVisioDirectUrl}).";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = FriendlyError(ex);
+        }
     }
 
     private bool IsValidStudentProfile() =>
